@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { seccionMedioContacto } from "@/components/shared/select-options"
+import { fechaLocal } from "@/lib/fecha-local"
 import { listarProyectos, type ProyectoInventario } from "@/lib/api/inventario-api"
 import {
   VentasApiError,
@@ -35,7 +37,7 @@ function formatearMoneda(valor: number | null | undefined): string {
 }
 
 function formatearFecha(fecha: string | null): string {
-  return fecha ? fecha.slice(0, 10) : "—"
+  return fechaLocal(fecha) || "—"
 }
 
 // "location" es "oficina" | "Puerto Quito" (ver LUGARES_VENTA_OPCIONES en
@@ -132,7 +134,7 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
     () =>
       Array.from(
         new Set(
-          procesos.map((p) => (p.ventaNuevaAt ?? "").slice(0, 4)).filter(Boolean)
+          procesos.map((p) => fechaLocal(p.ventaNuevaAt).slice(0, 4)).filter(Boolean)
         )
       ).sort((a, b) => b.localeCompare(a)),
     [procesos]
@@ -142,7 +144,7 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
   const procesosPeriodo = useMemo(
     () =>
       procesos.filter((p) => {
-        const fecha = p.ventaNuevaAt ?? ""
+        const fecha = fechaLocal(p.ventaNuevaAt)
         if (anio && fecha.slice(0, 4) !== anio) return false
         if (mes && fecha.slice(5, 7) !== mes) return false
         return true
@@ -403,11 +405,17 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
                           {proceso.tipoVenta || "—"}
                         </td>
                         <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {proceso.comoNosContacto || "—"}
+                          {/* Sección arriba (REFERIDOS, FERIAS…) y la opción debajo. */}
+                          {seccionMedioContacto(proceso.comoNosContacto) && (
+                            <div className="text-muted-foreground text-[10px] font-semibold uppercase print:text-[10px]!">
+                              {seccionMedioContacto(proceso.comoNosContacto)}
+                            </div>
+                          )}
+                          <div>{proceso.comoNosContacto || "—"}</div>
                         </td>
                         <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {proceso.prospectador || "—"}
-                          {proceso.apoyoProyecto ? " / Karina Coveña" : ""}
+                          {nombreProspectador(proceso.prospectador) || "—"}
+                          {proceso.apoyoProyecto ? " / KARINA COVEÑA" : ""}
                         </td>
                       </tr>
                     ))}
@@ -448,4 +456,12 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
       `}</style>
     </div>
   )
+}
+
+// Prospectador en mayúsculas; "Aaron Andrade" se escribe con tilde (AARÓN).
+function nombreProspectador(nombre: string | null | undefined): string {
+  return (nombre ?? "")
+    .trim()
+    .toLocaleUpperCase("es")
+    .replace(/\bAARON(\s+ANDRADE)\b/g, "AARÓN$1")
 }

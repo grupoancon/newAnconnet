@@ -1,5 +1,6 @@
 "use client"
 
+import { fechaLocal } from "@/lib/fecha-local"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { FileText } from "lucide-react"
 import { useRouter } from "@/lib/navigation"
@@ -17,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { formatearMedioContacto } from "@/components/shared/select-options"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { listarProyectos, type ProyectoInventario } from "@/lib/api/inventario-api"
 import { VentasApiError, obtenerReporteVentas, type MiVenta } from "@/lib/api/ventas-api"
@@ -42,7 +44,7 @@ function DetalleVentaTooltip({ venta }: { venta: MiVenta }) {
   const datos: [string, string][] = [
     ["Tipo de venta", venta.tipoVenta || "—"],
     ["Venta en", formatearLugarVenta(venta.location)],
-    ["Cómo nos contactó", venta.comoNosContacto || "—"],
+    ["Cómo nos contactó", formatearMedioContacto(venta.comoNosContacto)],
     ["Prospectador", prospectador],
   ]
   return (
@@ -74,7 +76,7 @@ const MESES = [
 
 // Fecha que se muestra y por la que se filtra: el cierre de la venta o, si no lo hay,
 // la creación del proceso (YYYY-MM-DD).
-const fechaVenta = (v: MiVenta) => (v.ventaNuevaAt ?? v.createdAt ?? "").slice(0, 10)
+const fechaVenta = (v: MiVenta) => fechaLocal(v.ventaNuevaAt ?? v.createdAt)
 
 const claseFecha =
   "border-input bg-card focus:border-primary focus:ring-ring/15 h-9 rounded-md border px-3 text-sm outline-none focus:ring-3"
@@ -90,7 +92,7 @@ function formatearMoneda(valor: number | null | undefined): string {
 }
 
 function formatearFecha(fecha: string | null): string {
-  return fecha ? fecha.slice(0, 10) : "—"
+  return fechaLocal(fecha) || "—"
 }
 
 const conDatos = (estado: string | null) =>

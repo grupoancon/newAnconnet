@@ -11,6 +11,7 @@ import {
   Landmark,
   PieChart,
   Settings2,
+  Timer,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react"
@@ -26,6 +27,7 @@ import { ReporteAdministrativo } from "./reporte-administrativo"
 import { ReporteDepositos } from "./reporte-depositos"
 import { ReporteDinamico } from "./reporte-dinamico"
 import { ReporteEncuestasApp } from "./reporte-encuestas-app"
+import { ReporteTiemposVenta } from "./reporte-tiempos-venta"
 
 type ReporteVisible = { id: string; titulo: string; descripcion: string }
 
@@ -37,6 +39,7 @@ const COMPONENTES: Record<string, React.ComponentType> = {
   administrativo: ReporteAdministrativo,
   depositos: ReporteDepositos,
   "encuestas-app": ReporteEncuestasApp,
+  "tiempos-venta": ReporteTiemposVenta,
 }
 
 const ICONOS: Record<string, LucideIcon> = {
@@ -44,6 +47,7 @@ const ICONOS: Record<string, LucideIcon> = {
   administrativo: BarChart3,
   depositos: Landmark,
   "encuestas-app": ClipboardList,
+  "tiempos-venta": Timer,
 }
 
 // Los reportes del constructor se identifican como "d:<slug>" para no chocar con los

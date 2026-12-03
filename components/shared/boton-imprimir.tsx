@@ -18,13 +18,20 @@ export function BotonImprimir({
 } & Omit<React.ComponentProps<typeof Button>, "onClick" | "children">) {
   const toast = useToast()
   const [generando, setGenerando] = useState(false)
-  const { selector, nombreArchivo, horizontal, margen, disabled, ...propsBoton } =
-    opciones
+  const {
+    selector,
+    nombreArchivo,
+    horizontal,
+    margen,
+    membrete,
+    disabled,
+    ...propsBoton
+  } = opciones
 
   async function manejarClick() {
     setGenerando(true)
     try {
-      await imprimirReporte({ selector, nombreArchivo, horizontal, margen })
+      await imprimirReporte({ selector, nombreArchivo, horizontal, margen, membrete })
     } catch (err) {
       toast({
         variant: "error",

@@ -372,3 +372,60 @@ export function actualizarPosicionLote(id: number, zona: ZonaLotePayload) {
     }),
   })
 }
+
+// ── Historial de cambios (lotes y proyectos) ──────────────────────────────────────
+// Ver InventarioHistorialService en el backend: junta lo registrado en este sistema,
+// lo que ya había en Auditoría y (solo lotes) el historial de la intranet vieja.
+export type CambioHistorial = {
+  campo: string
+  antes: string | null
+  despues: string | null
+  // Evento viejo de auditoría que solo guardó el valor nuevo.
+  sinAnterior?: boolean
+}
+
+export type EventoHistorial = {
+  id: string
+  fecha: string
+  usuario: string | null
+  accion: string
+  origen: "sistema" | "intranet-vieja"
+  descripcion: string | null
+  motivo: string | null
+  cambios: CambioHistorial[]
+}
+
+export type HistorialCambios = {
+  eventos: EventoHistorial[]
+  legado: { disponible: boolean; mensaje?: string } | null
+}
+
+export function obtenerHistorialLote(id: number) {
+  return inventarioFetch<HistorialCambios>(`/${id}/historial`)
+}
+
+export function obtenerHistorialProyecto(id: number) {
+  return inventarioFetch<HistorialCambios>(`/proyectos/${id}/historial`)
+}
+
+// Exportación en bloque (Gestión inventario → "Exportar historial"). Cada evento trae
+// el lote y el proyecto al que pertenece.
+export type HistorialExportado = {
+  eventos: (EventoHistorial & { referencia: string; lote: string | null; proyecto: string | null })[]
+  legado: { disponible: boolean; mensaje?: string } | null
+  // true = se llegó al tope de filas del backend; acotar fechas o proyecto.
+  truncado: boolean
+}
+
+export function exportarHistorial(params: {
+  tipo: "lote" | "proyecto"
+  proyecto?: number | null
+  desde?: string | null
+  hasta?: string | null
+}) {
+  const query = new URLSearchParams({ tipo: params.tipo })
+  if (params.proyecto) query.set("proyecto", String(params.proyecto))
+  if (params.desde) query.set("desde", params.desde)
+  if (params.hasta) query.set("hasta", params.hasta)
+  return inventarioFetch<HistorialExportado>(`/historial/exportar?${query.toString()}`)
+}

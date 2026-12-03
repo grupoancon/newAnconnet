@@ -26,7 +26,7 @@ const TIMEOUT_GET_SESSION_MS = 8_000
 // dos minutos dejaba fuera a todo el que cambiara de pagina en ese momento.
 export class ServidorNoDisponibleError extends Error {
   constructor(causa?: unknown) {
-    super("No se pudo verificar la sesion: el servidor no respondio.", { cause: causa })
+    super("No se pudo verificar la sesión: el servidor no respondió.", { cause: causa })
     this.name = "ServidorNoDisponibleError"
   }
 }

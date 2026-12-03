@@ -132,12 +132,62 @@ async function main() {
     create: { recurso: "venta", accion: "urgente" },
   })
 
+  // Ver el historial de cambios de lotes y proyectos (botón "Historial" en Gestión de
+  // inventario): quién cambió precio/estado/etc., cuándo y de qué valor a qué valor.
+  // SQL de despliegue: newApi/apps/intranet/inventario/permiso_inventario_historial.sql.
+  await prisma.permiso.upsert({
+    where: { recurso_accion: { recurso: "inventario", accion: "historial" } },
+    update: {},
+    create: { recurso: "inventario", accion: "historial" },
+  })
+
+  // Anuncios de la portada: publicar, editar, fijar y eliminar. Leerlos no pide permiso.
+  // Tabla y permiso en newApi/apps/intranet/anuncios/anuncios.sql.
+  await prisma.permiso.upsert({
+    where: { recurso_accion: { recurso: "anuncios", accion: "gestionar" } },
+    update: {},
+    create: { recurso: "anuncios", accion: "gestionar" },
+  })
+
+  // Cobranza por WhatsApp (/cobranza/moras): ver la cartera en mora, prepararla
+  // ("Actualizar desde SAP" y, desde la Fase 2, armar campañas), revisarla y configurar
+  // tramos y plantillas. Tablas y permisos en newApi/apps/intranet/cobranza/cobranza.sql.
+  for (const accion of ["ver", "preparar", "revisar", "configurar"]) {
+    await prisma.permiso.upsert({
+      where: { recurso_accion: { recurso: "cobranza", accion } },
+      update: {},
+      create: { recurso: "cobranza", accion },
+    })
+  }
+
+  // Trámites del lote (/gestion/tramites): ver, crear (armar la liquidación y ejecutar),
+  // aprobar (otra persona) y registrar las devoluciones. Tablas y permisos en
+  // newApi/apps/intranet/tramites/tramites.sql.
+  for (const accion of ["ver", "crear", "aprobar", "devoluciones"]) {
+    await prisma.permiso.upsert({
+      where: { recurso_accion: { recurso: "tramites", accion } },
+      update: {},
+      create: { recurso: "tramites", accion },
+    })
+  }
+
   // Permiso del módulo "Entregas" (/entregas): ver el listado de procesos de entrega.
   await prisma.permiso.upsert({
     where: { recurso_accion: { recurso: "entregas", accion: "ver" } },
     update: {},
     create: { recurso: "entregas", accion: "ver" },
   })
+
+  // Módulo "Escrituras" (/escrituras): ver el control de escrituras, editarlo (crear,
+  // pasos, liquidación) y configurarlo (SBU, parámetros, notaría por proyecto). Tablas y
+  // permisos en newApi/apps/intranet/escrituras/escrituras.sql.
+  for (const accion of ["ver", "editar", "configurar"]) {
+    await prisma.permiso.upsert({
+      where: { recurso_accion: { recurso: "escrituras", accion } },
+      update: {},
+      create: { recurso: "escrituras", accion },
+    })
+  }
 
   // Módulo "Encuestas" (/encuestas): ver el listado y registrar la encuesta de
   // satisfacción de los procesos con todo aprobado, y descargar el reporte general.

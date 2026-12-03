@@ -37,7 +37,7 @@ export function ProjectTabsBar({
         variant="outline"
         size="icon"
         className="shrink-0 lg:hidden"
-        aria-label="Abrir menu"
+        aria-label="Abrir menú"
         onClick={abrirMenu}
       >
         <Menu className="size-5" />

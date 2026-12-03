@@ -12,6 +12,7 @@ import { SelectField } from "@/components/shared/select-field"
 import { Spinner } from "@/components/shared/spinner"
 import { Button } from "@/components/ui/button"
 import { BotonImprimir } from "@/components/shared/boton-imprimir"
+import { MEMBRETE_GRUPO_ANCON } from "@/lib/imprimir-reporte"
 import { Input } from "@/components/ui/input"
 import {
   InventarioApiError,
@@ -88,6 +89,10 @@ export function FinanciamientoImprimirContent({ id }: { id: string }) {
   >([])
   const [representanteEmpresa, setRepresentanteEmpresa] = useState("")
   const [firmantesExtra, setFirmantesExtra] = useState<Firmante[]>([])
+
+  // Fondo de hoja membretada (public/images/membrete-oferta.png, la misma de la
+  // oferta). Desactivado por defecto; se activa para imprimir sobre papel en blanco.
+  const [conMembrete, setConMembrete] = useState(false)
 
   useEffect(() => {
     if (!idNumero || Number.isNaN(idNumero)) {
@@ -340,10 +345,21 @@ export function FinanciamientoImprimirContent({ id }: { id: string }) {
           Volver
         </Button>
         {financiamiento && puedeImprimir && (
-          <BotonImprimir
-            selector=".anexo-imprimible"
-            nombreArchivo={`Financiamiento ${id}`}
-          />
+          <div className="flex items-center gap-4">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={conMembrete}
+                onChange={(e) => setConMembrete(e.target.checked)}
+              />
+              Hoja membretada de fondo
+            </label>
+            <BotonImprimir
+              selector=".anexo-imprimible"
+              nombreArchivo={`Financiamiento ${id}`}
+              membrete={conMembrete ? MEMBRETE_GRUPO_ANCON : undefined}
+            />
+          </div>
         )}
       </div>
 
@@ -454,246 +470,252 @@ export function FinanciamientoImprimirContent({ id }: { id: string }) {
               </div>
             </div>
           )}
-          <div className="anexo-imprimible relative mx-auto my-6 w-full max-w-[860px] bg-white p-10 text-black">
-            {!aprobado && (
-              <>
-                {/* Marca de agua diagonal — se repite en cada hoja al imprimir (position:
+          <div
+            className={`anexo-imprimible relative mx-auto my-6 w-full max-w-[860px] bg-white p-10 text-black ${
+              conMembrete ? "con-membrete" : ""
+            }`}
+          >
+            <MarcoMembrete activo={conMembrete}>
+              {!aprobado && (
+                <>
+                  {/* Marca de agua diagonal — se repite en cada hoja al imprimir (position:
                   fixed), para que el anexo de un financiamiento "ingresado" pero
                   todavía no aprobado no se confunda con la versión firmable. Visible
                   también en la vista previa de pantalla, no solo al imprimir. */}
-                <div
-                  aria-hidden
-                  className="borrador-watermark pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
-                >
-                  <span className="-rotate-[35deg] text-[48px] font-black tracking-widest text-red-600/20 select-none">
-                    BORRADOR
-                  </span>
+                  <div
+                    aria-hidden
+                    className="borrador-watermark pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
+                  >
+                    <span className="-rotate-[35deg] text-[48px] font-black tracking-widest text-red-600/20 select-none">
+                      BORRADOR
+                    </span>
+                  </div>
+                  <div className="mb-5 rounded-md border-2 border-red-500 bg-red-50 p-3 text-center text-[11px] font-bold text-red-700">
+                    BORRADOR — este financiamiento todavía no está aprobado.
+                  </div>
+                </>
+              )}
+              <div className="anexo-contenido">
+                <div className="mb-5 text-center">
+                  <div className="text-base font-bold">ANEXO</div>
+                  <div className="text-base font-bold">FINANCIAMIENTO</div>
                 </div>
-                <div className="mb-5 rounded-md border-2 border-red-500 bg-red-50 p-3 text-center text-[11px] font-bold text-red-700">
-                  BORRADOR — este financiamiento todavía no está aprobado.
-                </div>
-              </>
-            )}
-            <div className="anexo-contenido">
-              <div className="mb-5 text-center">
-                <div className="text-base font-bold">ANEXO</div>
-                <div className="text-base font-bold">FINANCIAMIENTO</div>
-              </div>
 
-              <div className="mb-5 rounded-md border border-gray-400 p-3 text-[11px]">
-                <div className="mb-2">
-                  <span className="font-bold">CLIENTE: </span>
-                  {titular?.nombre ?? "—"}
-                </div>
-                <div className="grid grid-cols-2 gap-x-8 gap-y-1.5">
-                  <Campo
-                    label="FECHA"
-                    valor={formatearFecha(financiamiento.created_at)}
-                  />
-                  <Campo
-                    label="TIPO DE FINANCIAMIENTO"
-                    valor={financiamiento.financ_type ?? "—"}
-                  />
-                  <Campo label="PROYECTO" valor={loteInfo?.proyecto?.nombre ?? "—"} />
-                  <Campo
-                    label="INMUEBLE"
-                    valor={loteInfo?.codigo ?? proceso?.cli_lote ?? "—"}
-                  />
-                  <Campo
-                    label="VALOR DEL LOTE"
-                    valor={formatearNumero(valorLote)}
-                  />
-                  <Campo
-                    label="ÁREA (M²)"
-                    valor={formatearNumero(loteInfo?.areaUtil ?? proceso?.lote_mts)}
-                  />
-                  <Campo
-                    label="TOTAL A FINANCIAR"
-                    valor={formatearNumero(totalAFinanciar)}
-                  />
-                  {descuentosTotales > 0 && (
-                    <Campo label="DESCUENTO" valor={formatearNumero(descuentosTotales)} />
-                  )}
-                  <Campo
-                    label="OFRECIMIENTOS"
-                    valor={financiamiento.ofrecimientos || "—"}
-                  />
-                </div>
-              </div>
-
-              <table className="mb-2 w-full border-collapse text-[11px]">
-                <thead>
-                  <tr>
-                    <Th ancho="18%">Forma de Pago</Th>
-                    <Th ancho="14%">Fecha de Pago</Th>
-                    <Th ancho="14%">Abono al Lote</Th>
-                    {columnasAlicuotaEntrada.map((nombre, indice) => (
-                      <Th key={indice}>{nombre}</Th>
-                    ))}
-                    <Th ancho="14%">Escritura</Th>
-                    <Th ancho="14%">Total a Cancelar</Th>
-                    {hayObservacionesEntrada && <Th>Observaciones</Th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {entradas.map((fila, indice) => (
-                    <tr key={indice}>
-                      <Td>
-                        {(esTipoContado(financiamiento.financ_type ?? "") ||
-                          financiamiento.financ_type === "Crédito BIESS") &&
-                        fila.forma_pago === "Entrada"
-                          ? "Cuota"
-                          : fila.forma_pago || fila.concepto || "—"}
-                      </Td>
-                      <Td>{formatearFecha(fila.fecha_pago || fila.fecha)}</Td>
-                      <Td alinear="right">
-                        {formatearNumero(fila.abono_lote ?? fila.monto)}
-                      </Td>
-                      {alicuotasDeFilaEntrada(fila).map((valor, indiceComponente) => (
-                        <Td key={indiceComponente} alinear="right">
-                          {valor ? formatearNumero(valor) : "-"}
-                        </Td>
-                      ))}
-                      <Td alinear="right">
-                        {fila.escritura ? formatearNumero(fila.escritura) : "-"}
-                      </Td>
-                      <Td alinear="right">{formatearNumero(fila.total_cancelar)}</Td>
-                      {hayObservacionesEntrada && (
-                        <Td>{fila.observaciones?.trim() || "-"}</Td>
-                      )}
-                    </tr>
-                  ))}
-                  <tr className="font-bold">
-                    <Td colSpan={2} alinear="center">
-                      Total
-                    </Td>
-                    <Td alinear="right">{formatearNumero(totalesEntrada.abono)}</Td>
-                    {alicuotaTotalPorColumnaEntrada.map((total, indice) => (
-                      <Td key={indice} alinear="right">
-                        {formatearNumero(total)}
-                      </Td>
-                    ))}
-                    <Td alinear="right">{formatearNumero(totalesEntrada.escritura)}</Td>
-                    <Td alinear="right">{formatearNumero(totalesEntrada.total)}</Td>
-                    {hayObservacionesEntrada && <Td />}
-                  </tr>
-                </tbody>
-              </table>
-
-              {!esTipoContado(financiamiento.financ_type ?? "") &&
-                financiamiento.financ_type !== "Crédito BIESS" && (
-                  <>
-                    <div className="mb-4 text-[11px] font-bold">
-                      Saldo a financiar: ${formatearNumero(saldoAFinanciar)}
-                    </div>
-
-                    <table className="amortizacion-tabla mb-4 w-full border-collapse text-[10.5px]">
-                      <thead>
-                        <tr>
-                          <Th ancho="5%">Mes</Th>
-                          <Th ancho="11%">Fecha de Pago</Th>
-                          <Th ancho="10%">Capital</Th>
-                          <Th ancho="10%">Interés</Th>
-                          <Th ancho="10%">Abono al Lote</Th>
-                          {columnasAlicuotaCronograma.map((nombre, indice) => (
-                            <Th key={indice}>{nombre}</Th>
-                          ))}
-                          <Th ancho="10%">Escritura</Th>
-                          <Th ancho="12%">Cuota a Cancelar</Th>
-                          <Th ancho="12%">Saldo de Capital</Th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cronograma.map((fila) => (
-                          <tr key={fila.mes}>
-                            <Td alinear="center">
-                              {fila.desembolso ? "DESEMBOLSO BIESS" : fila.mes}
-                            </Td>
-                            <Td alinear="center">{formatearFecha(fila.fecha)}</Td>
-                            <Td alinear="center">{formatearNumero(fila.capital)}</Td>
-                            <Td alinear="center">{formatearNumero(fila.interes)}</Td>
-                            <Td alinear="center">{formatearNumero(fila.abono)}</Td>
-                            {alicuotasDeFilaCronograma(fila).map(
-                              (valor, indiceComponente) => (
-                                <Td key={indiceComponente} alinear="center">
-                                  {valor ? formatearNumero(valor) : "-"}
-                                </Td>
-                              )
-                            )}
-                            <Td alinear="center">
-                              {fila.escritura ? formatearNumero(fila.escritura) : "-"}
-                            </Td>
-                            <Td alinear="center" resaltar>
-                              {formatearNumero(fila.cuota)}
-                            </Td>
-                            <Td alinear="center">{formatearNumero(fila.saldo)}</Td>
-                          </tr>
-                        ))}
-                        <tr className="font-bold">
-                          <Td />
-                          <Td />
-                          <Td alinear="center">
-                            {formatearNumero(totalesCronograma.capital)}
-                          </Td>
-                          <Td alinear="center">
-                            {formatearNumero(totalesCronograma.interes)}
-                          </Td>
-                          <Td alinear="center">
-                            {formatearNumero(totalesCronograma.abono)}
-                          </Td>
-                          {alicuotaTotalPorColumnaCronograma.map((total, indice) => (
-                            <Td key={indice} alinear="center">
-                              {formatearNumero(total)}
-                            </Td>
-                          ))}
-                          <Td alinear="center">
-                            {formatearNumero(totalesCronograma.escritura)}
-                          </Td>
-                          <Td />
-                          <Td />
-                        </tr>
-                      </tbody>
-                    </table>
-                  </>
-                )}
-
-              {comentarios.length > 0 && (
-                <div className="mb-10 text-[11px]">
-                  <div className="mb-1 font-bold">OBSERVACIONES</div>
-                  <div className="flex flex-col gap-1 pl-6">
-                    {comentarios.map((comentario, indice) => (
-                      <div key={indice}>- {comentario}</div>
-                    ))}
+                <div className="mb-5 rounded-md border border-gray-400 p-3 text-[11px]">
+                  <div className="mb-2">
+                    <span className="font-bold">CLIENTE: </span>
+                    {titular?.nombre ?? "—"}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-8 gap-y-1.5">
+                    <Campo
+                      label="FECHA"
+                      valor={formatearFecha(financiamiento.created_at)}
+                    />
+                    <Campo
+                      label="TIPO DE FINANCIAMIENTO"
+                      valor={financiamiento.financ_type ?? "—"}
+                    />
+                    <Campo label="PROYECTO" valor={loteInfo?.proyecto?.nombre ?? "—"} />
+                    <Campo
+                      label="INMUEBLE"
+                      valor={loteInfo?.codigo ?? proceso?.cli_lote ?? "—"}
+                    />
+                    <Campo label="VALOR DEL LOTE" valor={formatearNumero(valorLote)} />
+                    <Campo
+                      label="ÁREA (M²)"
+                      valor={formatearNumero(loteInfo?.areaUtil ?? proceso?.lote_mts)}
+                    />
+                    <Campo
+                      label="TOTAL A FINANCIAR"
+                      valor={formatearNumero(totalAFinanciar)}
+                    />
+                    {descuentosTotales > 0 && (
+                      <Campo
+                        label="DESCUENTO"
+                        valor={formatearNumero(descuentosTotales)}
+                      />
+                    )}
+                    <Campo
+                      label="OFRECIMIENTOS"
+                      valor={financiamiento.ofrecimientos || "—"}
+                    />
                   </div>
                 </div>
-              )}
-            </div>
 
-            {aprobado && (
-              <>
-                {/* Las firmas van seguidas del contenido (debajo de la tabla). */}
-                <div className="h-16" aria-hidden />
-                <div className="pie-firmas flex flex-wrap justify-between gap-x-6 gap-y-10 pt-14">
-                  <Firma
-                    nombre={apoderado ?? titular?.nombre ?? "—"}
-                    rol={apoderado ? "APODERADO · C.C N°" : "C.C N°"}
-                  />
-                  <Firma
-                    nombre={representanteEmpresa || "—"}
-                    rol="INMOCONSTRUCCIONES CIA. LTDA."
-                  />
-                  {firmantesExtra
-                    .filter((firmante) => firmante.nombre)
-                    .map((firmante) => (
-                      <Firma
-                        key={firmante.id}
-                        nombre={firmante.nombre}
-                        rol={firmante.rol}
-                      />
+                <table className="mb-2 w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr>
+                      <Th ancho="18%">Forma de Pago</Th>
+                      <Th ancho="14%">Fecha de Pago</Th>
+                      <Th ancho="14%">Abono al Lote</Th>
+                      {columnasAlicuotaEntrada.map((nombre, indice) => (
+                        <Th key={indice}>{nombre}</Th>
+                      ))}
+                      <Th ancho="14%">Escritura</Th>
+                      <Th ancho="14%">Total a Cancelar</Th>
+                      {hayObservacionesEntrada && <Th>Observaciones</Th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entradas.map((fila, indice) => (
+                      <tr key={indice}>
+                        <Td>
+                          {(esTipoContado(financiamiento.financ_type ?? "") ||
+                            financiamiento.financ_type === "Crédito BIESS") &&
+                          fila.forma_pago === "Entrada"
+                            ? "Cuota"
+                            : fila.forma_pago || fila.concepto || "—"}
+                        </Td>
+                        <Td>{formatearFecha(fila.fecha_pago || fila.fecha)}</Td>
+                        <Td alinear="right">
+                          {formatearNumero(fila.abono_lote ?? fila.monto)}
+                        </Td>
+                        {alicuotasDeFilaEntrada(fila).map((valor, indiceComponente) => (
+                          <Td key={indiceComponente} alinear="right">
+                            {valor ? formatearNumero(valor) : "-"}
+                          </Td>
+                        ))}
+                        <Td alinear="right">
+                          {fila.escritura ? formatearNumero(fila.escritura) : "-"}
+                        </Td>
+                        <Td alinear="right">{formatearNumero(fila.total_cancelar)}</Td>
+                        {hayObservacionesEntrada && (
+                          <Td>{fila.observaciones?.trim() || "-"}</Td>
+                        )}
+                      </tr>
                     ))}
-                </div>
-              </>
-            )}
+                    <tr className="font-bold">
+                      <Td colSpan={2} alinear="center">
+                        Total
+                      </Td>
+                      <Td alinear="right">{formatearNumero(totalesEntrada.abono)}</Td>
+                      {alicuotaTotalPorColumnaEntrada.map((total, indice) => (
+                        <Td key={indice} alinear="right">
+                          {formatearNumero(total)}
+                        </Td>
+                      ))}
+                      <Td alinear="right">{formatearNumero(totalesEntrada.escritura)}</Td>
+                      <Td alinear="right">{formatearNumero(totalesEntrada.total)}</Td>
+                      {hayObservacionesEntrada && <Td />}
+                    </tr>
+                  </tbody>
+                </table>
+
+                {!esTipoContado(financiamiento.financ_type ?? "") &&
+                  financiamiento.financ_type !== "Crédito BIESS" && (
+                    <>
+                      <div className="mb-4 text-[11px] font-bold">
+                        Saldo a financiar: ${formatearNumero(saldoAFinanciar)}
+                      </div>
+
+                      <table className="amortizacion-tabla mb-4 w-full border-collapse text-[10.5px]">
+                        <thead>
+                          <tr>
+                            <Th ancho="5%">Mes</Th>
+                            <Th ancho="11%">Fecha de Pago</Th>
+                            <Th ancho="10%">Capital</Th>
+                            <Th ancho="10%">Interés</Th>
+                            <Th ancho="10%">Abono al Lote</Th>
+                            {columnasAlicuotaCronograma.map((nombre, indice) => (
+                              <Th key={indice}>{nombre}</Th>
+                            ))}
+                            <Th ancho="10%">Escritura</Th>
+                            <Th ancho="12%">Cuota a Cancelar</Th>
+                            <Th ancho="12%">Saldo de Capital</Th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {cronograma.map((fila) => (
+                            <tr key={fila.mes}>
+                              <Td alinear="center">
+                                {fila.desembolso ? "DESEMBOLSO BIESS" : fila.mes}
+                              </Td>
+                              <Td alinear="center">{formatearFecha(fila.fecha)}</Td>
+                              <Td alinear="center">{formatearNumero(fila.capital)}</Td>
+                              <Td alinear="center">{formatearNumero(fila.interes)}</Td>
+                              <Td alinear="center">{formatearNumero(fila.abono)}</Td>
+                              {alicuotasDeFilaCronograma(fila).map(
+                                (valor, indiceComponente) => (
+                                  <Td key={indiceComponente} alinear="center">
+                                    {valor ? formatearNumero(valor) : "-"}
+                                  </Td>
+                                )
+                              )}
+                              <Td alinear="center">
+                                {fila.escritura ? formatearNumero(fila.escritura) : "-"}
+                              </Td>
+                              <Td alinear="center" resaltar>
+                                {formatearNumero(fila.cuota)}
+                              </Td>
+                              <Td alinear="center">{formatearNumero(fila.saldo)}</Td>
+                            </tr>
+                          ))}
+                          <tr className="font-bold">
+                            <Td />
+                            <Td />
+                            <Td alinear="center">
+                              {formatearNumero(totalesCronograma.capital)}
+                            </Td>
+                            <Td alinear="center">
+                              {formatearNumero(totalesCronograma.interes)}
+                            </Td>
+                            <Td alinear="center">
+                              {formatearNumero(totalesCronograma.abono)}
+                            </Td>
+                            {alicuotaTotalPorColumnaCronograma.map((total, indice) => (
+                              <Td key={indice} alinear="center">
+                                {formatearNumero(total)}
+                              </Td>
+                            ))}
+                            <Td alinear="center">
+                              {formatearNumero(totalesCronograma.escritura)}
+                            </Td>
+                            <Td />
+                            <Td />
+                          </tr>
+                        </tbody>
+                      </table>
+                    </>
+                  )}
+
+                {comentarios.length > 0 && (
+                  <div className="mb-10 text-[11px]">
+                    <div className="mb-1 font-bold">OBSERVACIONES</div>
+                    <div className="flex flex-col gap-1 pl-6">
+                      {comentarios.map((comentario, indice) => (
+                        <div key={indice}>- {comentario}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {aprobado && (
+                <>
+                  {/* Las firmas van seguidas del contenido (debajo de la tabla). */}
+                  <div className="h-16" aria-hidden />
+                  <div className="pie-firmas flex flex-wrap justify-between gap-x-6 gap-y-10 pt-14">
+                    <Firma
+                      nombre={apoderado ?? titular?.nombre ?? "—"}
+                      rol={apoderado ? "APODERADO · C.C N°" : "C.C N°"}
+                    />
+                    <Firma
+                      nombre={representanteEmpresa || "—"}
+                      rol="INMOCONSTRUCCIONES CIA. LTDA."
+                    />
+                    {firmantesExtra
+                      .filter((firmante) => firmante.nombre)
+                      .map((firmante) => (
+                        <Firma
+                          key={firmante.id}
+                          nombre={firmante.nombre}
+                          rol={firmante.rol}
+                        />
+                      ))}
+                  </div>
+                </>
+              )}
+            </MarcoMembrete>
           </div>
         </>
       )}
@@ -735,16 +757,131 @@ export function FinanciamientoImprimirContent({ id }: { id: string }) {
             background: white !important;
           }
           @page {
-            margin: ${MARGEN_VERTICAL_MM / 10}cm ${MARGEN_HORIZONTAL_MM / 10}cm;
+            margin: ${
+              conMembrete
+                ? "0"
+                : `${MARGEN_VERTICAL_MM / 10}cm ${MARGEN_HORIZONTAL_MM / 10}cm`
+            };
           }
           .anexo-imprimible {
             margin: 0 !important;
             max-width: none !important;
             padding: 0 !important;
           }
+          /* Con membrete la hoja va sin márgenes: la imagen cubre la página entera y
+             el texto queda en el área segura (3cm arriba, 3.6cm abajo, 1.6cm a los
+             lados), igual que la oferta. Los espacios de arriba y abajo son el
+             encabezado y pie de una tabla, que el navegador repite en cada página. */
+          .anexo-imprimible.con-membrete {
+            background: transparent !important;
+            padding: 0 1.6cm !important;
+          }
+          /* !important: la regla que lo oculta en pantalla va más abajo y, sin esto,
+             también lo ocultaría al imprimir. */
+          .membrete-fondo {
+            display: block !important;
+            position: fixed;
+            inset: 0;
+            background-image: url("${MEMBRETE_GRUPO_ANCON.imagen}");
+            background-position: top center;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            z-index: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .membrete-espacio-arriba {
+            height: 3cm;
+          }
+          .membrete-espacio-abajo {
+            height: 3.6cm;
+          }
+        }
+        .membrete-fondo {
+          display: none;
+        }
+        /* Vista previa en pantalla: el anexo es una sola hoja larga, así que se
+           muestra la parte de arriba del membrete (logo) al inicio y el pie (dirección)
+           al final, con el texto en el área segura. Al imprimir cada página lleva su
+           membrete completo y el texto se acomoda solo. */
+        @media screen {
+          .anexo-imprimible.con-membrete {
+            padding: 14.29% 7.62% 17.14%;
+          }
+          .anexo-imprimible.con-membrete::before,
+          .anexo-imprimible.con-membrete::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: url("${MEMBRETE_GRUPO_ANCON.imagen}");
+            background-repeat: no-repeat;
+            background-size: 100% auto;
+          }
+          .anexo-imprimible.con-membrete::before {
+            top: 0;
+            aspect-ratio: 210 / 60;
+            background-position: top center;
+            mask-image: linear-gradient(to bottom, black 55%, transparent);
+          }
+          .anexo-imprimible.con-membrete::after {
+            bottom: 0;
+            aspect-ratio: 210 / 60;
+            background-position: bottom center;
+            mask-image: linear-gradient(to top, black 55%, transparent);
+          }
+        }
+        .modo-pdf .anexo-imprimible.con-membrete {
+          background: transparent !important;
+          padding: 0 !important;
+        }
+        .modo-pdf .anexo-imprimible.con-membrete::before,
+        .modo-pdf .anexo-imprimible.con-membrete::after {
+          display: none;
         }
       `}</style>
     </div>
+  )
+}
+
+// Con membrete el anexo va dentro de una tabla cuyo encabezado y pie (vacíos, del alto
+// del logo y del pie de la hoja membretada) se repiten en cada página impresa, así el
+// texto nunca se monta sobre el membrete aunque la tabla de cuotas ocupe varias hojas.
+function MarcoMembrete({
+  activo,
+  children,
+}: {
+  activo: boolean
+  children: React.ReactNode
+}) {
+  if (!activo) return <>{children}</>
+  return (
+    <>
+      <div className="membrete-fondo" aria-hidden />
+      <table className="marco-membrete">
+        <thead>
+          <tr>
+            <td>
+              <div className="membrete-espacio-arriba" aria-hidden />
+            </td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{children}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>
+              <div className="membrete-espacio-abajo" aria-hidden />
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </>
   )
 }
 

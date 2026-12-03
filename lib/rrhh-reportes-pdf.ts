@@ -484,7 +484,7 @@ function montoEnTexto(valor: number | null): string {
   const monto = valor ?? 0
   const cents = Math.round((monto - Math.trunc(monto)) * 100)
   const entero = Number.isInteger(monto) ? String(monto) : monto.toFixed(2)
-  return `${entero}(dolares con ${String(cents).padStart(2, "0")}/100 ctvs)`
+  return `${entero}(dólares con ${String(cents).padStart(2, "0")}/100 ctvs)`
 }
 
 export async function descargarReportePrestamo(
@@ -569,7 +569,7 @@ export async function descargarReportePrestamo(
     661,
     { tamano: 17, interlineado, justificar: true }
   )
-  texto(pdf, "Por su atención y comprensión, quedo a sus ordenes", 83, y, { tamano: 17 })
+  texto(pdf, "Por su atención y comprensión, quedo a sus órdenes", 83, y, { tamano: 17 })
   texto(pdf, "Gracias.", 83, y + interlineado, { tamano: 17 })
   y += interlineado * 2
 
@@ -720,7 +720,7 @@ export async function descargarReporteVacaciones(
   )
 
   const dias = diasVacacion(solicitud)
-  const etiquetaDias = "DIAS SOLICITADOS: "
+  const etiquetaDias = "DÍAS SOLICITADOS: "
   const valorDias = String(dias ?? "—")
   const inicioDias =
     413 -

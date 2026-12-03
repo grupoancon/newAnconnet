@@ -80,6 +80,7 @@ import {
   type PromocionBackend,
 } from "@/lib/api/ventas-api"
 import { PromocionesSheet } from "./promociones-sheet"
+import { tramitesApi, type CambioLoteProceso } from "@/lib/api/tramites-api"
 
 // Tasa fija de la empresa — debe coincidir con TASA_INTERES_ANUAL_FIJA en
 // anconAPI/apps/intranet/financiamiento/amortizacion.util.ts. Se usa aquí solo para
@@ -739,6 +740,20 @@ export function FinanciamientoContent({ id }: { id: string }) {
   // valor que quiera) y el valor total de las entradas + en cuántas cuotas repartirlo
   // — sin ninguna regla de porcentaje sobre el valor del lote.
   const [abonoInicialGenerar, setAbonoInicialGenerar] = useState("")
+  // Si el proceso viene de un cambio de lote (Trámites del lote), lo pagado en el lote
+  // anterior entra como abono inicial.
+  const [cambioLote, setCambioLote] = useState<CambioLoteProceso | null>(null)
+  // Solo en procesos de un cambio de lote: se puede quitar el descuento fijo de
+  // Contado (5%) o Crédito BIESS (3%). El backend lo acepta solo para estos procesos.
+  const [quitarDescuentoCambio, setQuitarDescuentoCambio] = useState(false)
+  useEffect(() => {
+    const idNum = Number(id)
+    if (!idNum) return
+    tramitesApi
+      .cambioLoteDeProceso(idNum)
+      .then(setCambioLote)
+      .catch(() => setCambioLote(null))
+  }, [id])
   // Fechas en las que se reparte el abono inicial (una fila "Abono inicial" por
   // fecha, montos en partes iguales) — por defecto una sola, hoy.
   const [fechasAbonoInicial, setFechasAbonoInicial] = useState<string[]>(() => [hoyISO()])
@@ -806,6 +821,10 @@ export function FinanciamientoContent({ id }: { id: string }) {
           // limpiaría a "" apenas carga la pantalla (ver más abajo).
           if (tipoCargado === "Mixto") {
             setAplicarDescuentoMixto(Number(financiamientoExistente.discount) > 0)
+          }
+          // Contado/BIESS guardado sin descuento: en un cambio de lote es porque se quitó.
+          if (tipoCargado === "Contado" || tipoCargado === "Crédito BIESS") {
+            setQuitarDescuentoCambio(Number(financiamientoExistente.discount) === 0)
           }
           setExtraDiscount(financiamientoExistente.extra_discount ?? "")
           // "||" (no "??"): 0 nunca es válido acá — Contado/Crédito BIESS siempre
@@ -1019,13 +1038,24 @@ export function FinanciamientoContent({ id }: { id: string }) {
   // financiamiento (Configuración → Promociones), ese descuento (5% Contado, 3% BIESS,
   // 3% Mixto) no va: queda en $0 para el cálculo y se muestra tachado. El backend
   // aplica la misma regla al guardar (promocionesAnulanDescuentoTipo).
+  // Procesos que nacen de un cambio de lote o una cesión: el asesor puede quitar el
+  // descuento por tipo (Contado, BIESS o el 3% de Mixto si lo marcó).
+  const puedeQuitarDescuentoTramite =
+    cambioLote !== null &&
+    (financType === "Contado" ||
+      financType === "Crédito BIESS" ||
+      (financType === "Mixto" && aplicarDescuentoMixto))
+  const descuentoQuitadoCambio = puedeQuitarDescuentoTramite && quitarDescuentoCambio
+  const textoTramite =
+    cambioLote?.tipo === "cesion_derechos" ? "cesión de derechos" : "cambio de lote"
   const descuentoTipoAnulado = useMemo(
     () =>
-      (esContadoLike(financType) || financType === "Mixto") &&
-      promocionesAnulanDescuentoTipo(
-        promocionesActivas.filter((p) => promocionesSeleccionadas.includes(p.id))
-      ),
-    [financType, promocionesActivas, promocionesSeleccionadas]
+      descuentoQuitadoCambio ||
+      ((esContadoLike(financType) || financType === "Mixto") &&
+        promocionesAnulanDescuentoTipo(
+          promocionesActivas.filter((p) => promocionesSeleccionadas.includes(p.id))
+        )),
+    [financType, promocionesActivas, promocionesSeleccionadas, descuentoQuitadoCambio]
   )
   const discountEfectivo = descuentoTipoAnulado ? 0 : Number(discount) || 0
 
@@ -2193,6 +2223,8 @@ export function FinanciamientoContent({ id }: { id: string }) {
       const payload = {
         financType,
         discount: descuentoTipoAnulado ? 0 : discount ? Number(discount) : undefined,
+        // Cambio de lote: sin el descuento fijo de Contado/BIESS (lo valida el backend).
+        quitarDescuentoTipo: descuentoQuitadoCambio || undefined,
         extraDiscount: extraDiscount ? Number(extraDiscount) : undefined,
         promocionesIds: promocionesSeleccionadas,
         entradas,
@@ -2804,7 +2836,9 @@ export function FinanciamientoContent({ id }: { id: string }) {
                                   {`${financType === "Contado" ? "5%" : "3%"} · ${formatearMoneda(discount)}`}
                                 </span>
                                 <span className="text-destructive truncate font-sans text-xs">
-                                  No aplica con la promoción
+                                  {descuentoQuitadoCambio
+                                    ? `Quitado (${textoTramite})`
+                                    : "No aplica con la promoción"}
                                 </span>
                               </span>
                             ) : (
@@ -2814,6 +2848,18 @@ export function FinanciamientoContent({ id }: { id: string }) {
                           mono
                         />
                       )}
+                      {puedeQuitarDescuentoTramite ? (
+                        <label className="col-span-2 flex cursor-pointer items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={quitarDescuentoCambio}
+                            onCheckedChange={(marcado) =>
+                              setQuitarDescuentoCambio(marcado === true)
+                            }
+                          />
+                          Quitar el descuento del {financType === "Contado" ? "5%" : "3%"}{" "}
+                          ({textoTramite})
+                        </label>
+                      ) : null}
                       <TextField
                         label="Descuento extra ($)"
                         type="number"
@@ -3080,6 +3126,35 @@ export function FinanciamientoContent({ id }: { id: string }) {
                           value={abonoInicialGenerar}
                           onChange={setAbonoInicialGenerar}
                         />
+                        {cambioLote && cambioLote.abonoAplicado > 0 ? (
+                          <div className="border-status-hipotecado-border bg-status-hipotecado-bg text-status-hipotecado-fg -mt-1 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-[12.5px]">
+                            <span className="min-w-0 flex-1">
+                              {cambioLote.tipo === "cesion_derechos"
+                                ? "Cesión de derechos"
+                                : "Cambio de lote"}{" "}
+                              desde <b>{cambioLote.loteOrigen}</b> (trámite #
+                              {cambioLote.tramiteId}): el cliente trae{" "}
+                              <b>{formatearMoneda(cambioLote.abonoAplicado)}</b> de abono.
+                              {cambioLote.excedente > 0
+                                ? ` (${formatearMoneda(cambioLote.excedente)} más quedan como abono, no se devuelven.)`
+                                : ""}
+                            </span>
+                            {Number(abonoInicialGenerar) !== cambioLote.abonoAplicado ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setAbonoInicialGenerar(
+                                    cambioLote.abonoAplicado.toFixed(2)
+                                  )
+                                }
+                              >
+                                Usar como abono inicial
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
                         <SelectField
                           label="Repartir abono inicial en"
                           placeholder="1 pago"

@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  FileSignature,
   FileText,
   ShieldCheck,
   ShieldEllipsis,
@@ -32,6 +33,12 @@ const SECCIONES = [
     descripcion: "Promociones aplicables en cotizaciones y financiamientos.",
     href: "/configuracion/promociones",
     icon: Tag,
+  },
+  {
+    titulo: "Escrituras",
+    descripcion: "Sueldo básico, valores de la liquidación y notaría por proyecto.",
+    href: "/escrituras/configuracion",
+    icon: FileSignature,
   },
   {
     titulo: "Usuarios",

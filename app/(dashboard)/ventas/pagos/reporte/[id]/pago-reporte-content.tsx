@@ -35,6 +35,7 @@ import {
   type PagoBackend,
   type ProcesoBackend,
 } from "@/lib/api/ventas-api"
+import { tramitesApi, type CambioLoteProceso } from "@/lib/api/tramites-api"
 
 function formatearMoneda(valor: string | number | null | undefined): string {
   const numero = typeof valor === "string" ? parseFloat(valor) : valor
@@ -78,6 +79,17 @@ export function PagoReporteContent({ id }: { id: string }) {
   const [confirmacionDevolver, setConfirmacionDevolver] = useState(false)
   const [motivoDevolucion, setMotivoDevolucion] = useState("")
   const [procesando, setProcesando] = useState(false)
+  // Proceso nacido de un cambio de lote (Trámites del lote): si ya se ejecutó, el pago
+  // aprobado no se puede devolver (el backend también lo bloquea).
+  const [cambioLote, setCambioLote] = useState<CambioLoteProceso | null>(null)
+  useEffect(() => {
+    const idNum = Number(id)
+    if (!idNum) return
+    tramitesApi
+      .cambioLoteDeProceso(idNum)
+      .then(setCambioLote)
+      .catch(() => setCambioLote(null))
+  }, [id])
 
   useEffect(() => {
     if (!idNumero || Number.isNaN(idNumero)) {
@@ -173,7 +185,9 @@ export function PagoReporteContent({ id }: { id: string }) {
   // Un pago aprobado también se puede devolver (ej. se aprobó por error, o hace falta
   // corregir la institución financiera) — el backend revierte el lote a "libre" y
   // desmarca la venta como completada (ver revertirVentaCompletada en pago.service.ts).
-  const puedeDevolver = estado === "ingresado" || estado === "aprobado"
+  const devolucionBloqueada = estado === "aprobado" && Boolean(cambioLote?.ejecutado)
+  const puedeDevolver =
+    (estado === "ingresado" || estado === "aprobado") && !devolucionBloqueada
 
   return (
     <div className="flex h-full flex-col">
@@ -288,6 +302,16 @@ export function PagoReporteContent({ id }: { id: string }) {
                       Imprimir
                     </Button>
                   </div>
+                  {devolucionBloqueada && cambioLote ? (
+                    <p className="border-status-reservado-border bg-status-reservado-bg text-status-reservado-fg rounded-md border px-3 py-2 text-[12.5px]">
+                      Este pago no se puede devolver: el proceso viene{" "}
+                      {cambioLote.tipo === "cesion_derechos"
+                        ? "de la cesión de derechos"
+                        : "del cambio de lote"}{" "}
+                      #{cambioLote.tramiteId} ({cambioLote.loteOrigen}), que ya se ejecutó
+                      y cerró el proceso anterior.
+                    </p>
+                  ) : null}
                   {(puedeAprobar || puedeDevolver) && (
                     <Can permiso="pago:aprobar">
                       <div className="flex flex-col gap-3 sm:flex-row [&>button]:w-full sm:[&>button]:w-auto">

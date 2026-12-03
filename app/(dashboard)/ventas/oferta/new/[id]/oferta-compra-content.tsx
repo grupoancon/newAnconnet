@@ -2077,7 +2077,7 @@ export function OfertaCompraContent({ id }: { id: string }) {
                             }
                           />
                           <PhoneField
-                            label="Telefono"
+                            label="Teléfono"
                             requerido
                             prefijo={form.cli_trabTelefono_prefijo}
                             numero={form.cli_trabTelefono}
@@ -2133,7 +2133,7 @@ export function OfertaCompraContent({ id }: { id: string }) {
                             onChange={(valor) => actualizarCampo("cli_trabRuc", valor)}
                           />
                           <TextField
-                            label="Relacion *"
+                            label="Relación *"
                             type="number"
                             value={form.cli_trabIngresos}
                             onChange={(valor) =>

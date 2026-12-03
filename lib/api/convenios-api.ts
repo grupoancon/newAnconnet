@@ -89,6 +89,7 @@ export const DOCUMENTOS_FIRMA = [
   { valor: "oferta", etiqueta: "Oferta de compra" },
   { valor: "financiamiento", etiqueta: "Financiamiento" },
   { valor: "refinanciamiento", etiqueta: "Refinanciamiento" },
+  { valor: "retiro", etiqueta: "Liquidación de retiro" },
 ] as const
 
 export type DocumentoFirma = (typeof DOCUMENTOS_FIRMA)[number]["valor"]
@@ -201,7 +202,10 @@ export function eliminarAsignacion(id: number, asignacionId: number) {
 // Preview con valores de ejemplo, para el editor admin — nunca datos reales. Trabaja
 // sobre el borrador tal cual está en el formulario en ese momento (no hace falta haber
 // guardado antes, y si hay cambios sin guardar, la preview igual los refleja).
-export function previsualizarContenido(datos: { contenido: string; variables: VariableDefinicion[] }) {
+export function previsualizarContenido(datos: {
+  contenido: string
+  variables: VariableDefinicion[]
+}) {
   return ventasFetch<{ html: string }>("/convenios/preview", {
     method: "POST",
     body: JSON.stringify(datos),
@@ -212,7 +216,9 @@ export function previsualizarContenido(datos: { contenido: string; variables: Va
 // manual" (ej. firma normal vs. por apoderado) que el convenio asignado a este proceso
 // necesita, para pedirlas con un desplegable ANTES de generar el documento final.
 export function obtenerVariablesSeleccionDeProceso(idProceso: number) {
-  return ventasFetch<VariableDefinicion[]>(`/procesos/${idProceso}/convenio/variables-seleccion`)
+  return ventasFetch<VariableDefinicion[]>(
+    `/procesos/${idProceso}/convenio/variables-seleccion`
+  )
 }
 
 // POST /ventas/procesos/:id/convenio — generación real para un proceso de venta:
@@ -228,8 +234,11 @@ export function obtenerConvenioDeProceso(
   selecciones?: Record<string, string>,
   representante?: string
 ) {
-  return ventasFetch<{ html: string; convenioNombre: string }>(`/procesos/${idProceso}/convenio`, {
-    method: "POST",
-    body: JSON.stringify({ selecciones, representante }),
-  })
+  return ventasFetch<{ html: string; convenioNombre: string }>(
+    `/procesos/${idProceso}/convenio`,
+    {
+      method: "POST",
+      body: JSON.stringify({ selecciones, representante }),
+    }
+  )
 }
