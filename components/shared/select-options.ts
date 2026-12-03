@@ -105,7 +105,25 @@ export const MEDIOS_CONTACTO_GRUPOS: GrupoOpciones[] = [
   },
 ]
 
-export const PROSPECTADORES = ["Cristhian Mosquera", "Tatiana Cevallos", "Aáron Andrade"]
+// En la BD (cli_contac) solo se guarda la opción ("EXTERNO", "CLIENTE"…), no la
+// sección. Como cada opción existe en una sola sección, la sección se deduce de acá
+// (sirve también para ventas viejas). null si la opción no está en el catálogo.
+export function seccionMedioContacto(opcion: string | null | undefined): string | null {
+  const valor = opcion?.trim().toUpperCase()
+  if (!valor) return null
+  return (
+    MEDIOS_CONTACTO_GRUPOS.find((g) => g.opciones.includes(valor))?.grupo ?? null
+  )
+}
+
+// "REFERIDOS · CLIENTE" — sección + opción en un solo texto (tooltips, exportes).
+export function formatearMedioContacto(opcion: string | null | undefined): string {
+  if (!opcion?.trim()) return "—"
+  const seccion = seccionMedioContacto(opcion)
+  return seccion ? `${seccion} · ${opcion}` : opcion
+}
+
+export const PROSPECTADORES =["Cristhian Mosquera", "Tatiana Cevallos", "Aáron Andrade"]
 
 // Tipo de operación del inmueble (paso "Inmueble" de la oferta) — se refleja en el
 // reporte de licitud de fondos (Sección 0 del formulario UAFE).

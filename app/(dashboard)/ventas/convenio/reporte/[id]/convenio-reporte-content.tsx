@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { ArrowLeft, FileText, Plus, Trash2 } from "lucide-react"
+import { ArrowLeft, FileDown, FileText, Plus, Trash2 } from "lucide-react"
 import { useRouter } from "@/lib/navigation"
 import { generarId } from "@/lib/utils"
 
 import { useCan } from "@/components/shared/can"
+import { useToast } from "@/components/shared/toast-provider"
+import { descargarPdf, MEMBRETE_GRUPO_ANCON } from "@/lib/imprimir-reporte"
 import { DashboardTopbar } from "@/components/shared/dashboard-topbar"
 import { EmptyState } from "@/components/shared/empty-state"
 import { SelectField } from "@/components/shared/select-field"
@@ -78,6 +80,19 @@ const FUENTE_DOCUMENTO = "'Times New Roman', Times, serif"
 // base (10 pt / título 15 pt) con los que se exporta el .docx — así la vista previa se
 // ve como la hoja impresa.
 const MM_A_PX = 96 / 25.4
+const MARGEN_DOCUMENTO_MM = 25.4
+
+// PDF con hoja membretada: el texto mantiene el ancho del Word (márgenes de 2,54 cm a
+// los lados, así la letra sale del mismo tamaño) y arriba/abajo deja libre el logo y el
+// pie del membrete.
+const MEMBRETE_CONVENIO = {
+  ...MEMBRETE_GRUPO_ANCON,
+  margenes: {
+    ...MEMBRETE_GRUPO_ANCON.margenes,
+    derecha: MARGEN_DOCUMENTO_MM,
+    izquierda: MARGEN_DOCUMENTO_MM,
+  },
+}
 const ALTO_HOJA_PX = 297 * MM_A_PX
 
 // Arma el bloque de firmas como una tabla HTML (2 columnas por fila) — mismo HTML se usa
@@ -164,6 +179,10 @@ export function ConvenioReporteContent({ id }: { id: string }) {
   const [regenerando, setRegenerando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
+  const [generandoPdf, setGenerandoPdf] = useState(false)
+  // Hoja membretada de fondo en el PDF (public/images/membrete-oferta.png).
+  const [pdfConMembrete, setPdfConMembrete] = useState(true)
+  const toast = useToast()
 
   async function regenerarHtml(
     nuevasSelecciones: Record<string, string>,
@@ -447,6 +466,29 @@ export function ConvenioReporteContent({ id }: { id: string }) {
     }
   }
 
+  // PDF de la misma vista previa (texto + firmas), cortado en hojas A4. Con membrete
+  // cada página lleva el fondo de la empresa; sin él, márgenes de 2,54 cm como el Word.
+  async function descargarPdfConvenio() {
+    if (!html) return
+    setGenerandoPdf(true)
+    try {
+      await descargarPdf({
+        selector: ".convenio-pdf",
+        nombreArchivo: `convenio-${codigoLote}`,
+        margen: MARGEN_DOCUMENTO_MM,
+        membrete: pdfConMembrete ? MEMBRETE_CONVENIO : undefined,
+      })
+    } catch (err) {
+      toast({
+        variant: "error",
+        title: "No se pudo generar el PDF",
+        description: err instanceof Error ? err.message : "Intenta de nuevo.",
+      })
+    } finally {
+      setGenerandoPdf(false)
+    }
+  }
+
   // Cuántas hojas A4 ocupa el contenido — la hoja crece de a páginas completas y se
   // marca dónde caería cada salto (aproximado: Word puede cortar unas líneas antes o
   // después según cómo parta los párrafos).
@@ -496,7 +538,7 @@ export function ConvenioReporteContent({ id }: { id: string }) {
                   {convenioNombre}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                 <Button variant="outline" size="sm" onClick={() => router.back()}>
                   <ArrowLeft className="size-3.5" strokeWidth={1.8} />
                   Volver
@@ -510,6 +552,24 @@ export function ConvenioReporteContent({ id }: { id: string }) {
                   <FileText className="size-3.5" strokeWidth={1.8} />
                   {generando ? "Generando..." : "Word"}
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    firmantes.length === 0 || generandoPdf || regenerando || !html
+                  }
+                  onClick={descargarPdfConvenio}
+                >
+                  <FileDown className="size-3.5" strokeWidth={1.8} />
+                  {generandoPdf ? "Generando PDF..." : "PDF"}
+                </Button>
+                <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+                  <Checkbox
+                    checked={pdfConMembrete}
+                    onCheckedChange={(v) => setPdfConMembrete(v === true)}
+                  />
+                  PDF con hoja membretada
+                </label>
               </div>
             </div>
 
@@ -690,10 +750,11 @@ export function ConvenioReporteContent({ id }: { id: string }) {
                   fontFamily: FUENTE_DOCUMENTO,
                   width: "210mm",
                   minHeight: `${paginas * ALTO_HOJA_PX}px`,
-                  padding: "25.4mm",
+                  padding: `${MARGEN_DOCUMENTO_MM}mm`,
                 }}
               >
-                <div>
+                {/* .convenio-pdf: lo que va al PDF (sin la hoja ni los saltos). */}
+                <div className="convenio-pdf">
                   {html ? (
                     <div
                       className="convenio-preview max-w-none [&_h1]:mb-4 [&_h1]:text-[15pt] [&_h1]:font-bold [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:font-bold [&_li]:pl-1 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:pl-10 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-10"

@@ -72,7 +72,7 @@ export function Pagination({
 
   return (
     <nav
-      aria-label="Paginacion"
+      aria-label="Paginación"
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
     >
       <div className="flex items-center gap-1.5">
@@ -81,7 +81,7 @@ export function Pagination({
           disabled={page <= 1}
           onClick={() => goTo(page - 1)}
           className={navButton}
-          aria-label="Pagina anterior"
+          aria-label="Página anterior"
         >
           <ChevronLeft className="size-3.5" strokeWidth={1.8} />
         </button>
@@ -100,7 +100,7 @@ export function Pagination({
               type="button"
               onClick={() => goTo(item)}
               aria-current={item === page ? "page" : undefined}
-              aria-label={`Pagina ${item}`}
+              aria-label={`Página ${item}`}
               className={cn(
                 "flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-[12.5px] font-bold tabular-nums transition-colors",
                 item === page
@@ -117,7 +117,7 @@ export function Pagination({
           disabled={page >= totalPages}
           onClick={() => goTo(page + 1)}
           className={navButton}
-          aria-label="Pagina siguiente"
+          aria-label="Página siguiente"
         >
           <ChevronRight className="size-3.5" strokeWidth={1.8} />
         </button>

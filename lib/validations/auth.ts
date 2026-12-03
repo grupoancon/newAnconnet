@@ -12,13 +12,13 @@ export const REGLAS_PASSWORD: { texto: string; cumple: (password: string) => boo
 export const passwordSchema = z
   .string()
   .min(8, "La contraseña debe tener al menos 8 caracteres")
-  .regex(/[A-Z]/, "Debe incluir al menos una letra mayuscula")
-  .regex(/[0-9]/, "Debe incluir al menos un numero")
+  .regex(/[A-Z]/, "Debe incluir al menos una letra mayúscula")
+  .regex(/[0-9]/, "Debe incluir al menos un número")
 
 // En login el password ya existe en el backend con la forma que sea; solo se valida
 // que no venga vacio, nunca su composicion.
 export const loginSchema = z.object({
-  email: z.string().min(1, "El email es requerido").email("Ingresa un email valido"),
+  email: z.string().min(1, "El email es requerido").email("Ingresa un email válido"),
   password: z.string().min(1, "La contraseña es requerida"),
 })
 

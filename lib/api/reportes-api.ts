@@ -63,6 +63,31 @@ export function obtenerVentasPorProyecto(anio: number) {
   )
 }
 
+// GET /reportes/tiempos-venta?desde=&hasta= — permiso "reportes:tiempos-venta". Ventas
+// completadas cuyo proceso se abrió en el rango, con la fecha de cada etapa (ISO).
+export type VentaConTiempos = {
+  id: number
+  lote: string | null
+  cliente: string | null
+  asesor: string | null
+  proyecto: string | null
+  tipo_financiamiento: string | null
+  lugar_venta: string | null
+  creado_at: string
+  oferta_at: string | null
+  financiamiento_at: string | null
+  pago_at: string | null
+  venta_at: string
+}
+
+export function obtenerTiemposVenta(filtros: { desde?: string; hasta?: string }) {
+  const q = new URLSearchParams()
+  if (filtros.desde) q.set("desde", filtros.desde)
+  if (filtros.hasta) q.set("hasta", filtros.hasta)
+  const texto = q.toString()
+  return reportesFetch<VentaConTiempos[]>(`/tiempos-venta${texto ? `?${texto}` : ""}`)
+}
+
 // --- Constructor de reportes -------------------------------------------------
 
 export type Visualizacion = "barras" | "tabla" | "kpi"

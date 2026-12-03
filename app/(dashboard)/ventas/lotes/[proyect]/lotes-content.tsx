@@ -76,7 +76,7 @@ export function InventarioLotesContent() {
 
   useEffect(() => {
     if (isNaN(idProyecto)) {
-      setError("Proyecto invalido.")
+      setError("Proyecto inválido.")
       return
     }
     setError(null)

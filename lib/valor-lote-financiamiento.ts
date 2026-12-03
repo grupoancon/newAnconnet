@@ -1,11 +1,3 @@
-// Valor del lote que se muestra en el reporte/impresión/Excel del financiamiento.
-//
-// Es siempre el precio del inventario (pvp); si el lote no viene del inventario se usa
-// el lote_price del proceso. Antes, ya aprobado, se reconstruía sumando total_financ +
-// descuentos, pero en los financiamientos de Crédito directo/Mixto total_financ
-// además resta la entrada (ver importesDeVenta en convenios.service.ts del backend),
-// así que el valor salía por debajo del real (ej. G-M1-45: 27,598.26 en vez de
-// 36,398.26).
 type FinanciamientoGuardado = {
   total_financ: string | null
   discount: string | null

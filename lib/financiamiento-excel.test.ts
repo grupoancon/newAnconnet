@@ -94,7 +94,7 @@ describe("construirHojasFinanciamiento", () => {
       "ABONO LOTE",
       "ALICUOTA MZ Y SERV. GENERALES",
       "TOTAL A CANCELAR",
-      "OBSERVACION",
+      "OBSERVACIÓN",
     ])
     expect(anexo.filas[14].slice(1, 8)).toEqual([
       "ABONO INICIAL",
@@ -192,10 +192,10 @@ describe("construirHojasFinanciamiento", () => {
     const [anexo, sap] = construirHojasFinanciamiento(datos).hojas
     // Abono inicial (fila 15), TOTAL (16), vacía (17), encabezado del cronograma (18)
     expect(anexo.filas[17].slice(1)).toEqual([
-      "NUMERO MESES",
+      "NÚMERO MESES",
       "Fecha de pago",
       "CAPITAL",
-      "INTERES",
+      "INTERÉS",
       "ABONO LOTE",
       "ALICUOTA MZ Y SERV. GENERALES",
       "ESCRITURA",
@@ -328,7 +328,7 @@ describe("construirHojasFinanciamiento — refinanciamiento", () => {
       "ABONO LOTE",
       "ALICUOTA",
       "TOTAL A CANCELAR",
-      "OBSERVACION",
+      "OBSERVACIÓN",
     ])
     expect(anexo.filas[14].slice(1)).toEqual([
       "ABONO INICIAL",
@@ -341,7 +341,7 @@ describe("construirHojasFinanciamiento — refinanciamiento", () => {
       "Pagado en caja",
     ])
     expect(anexo.filas[17].slice(1)).toEqual(["TOTAL", "", "", "", 3000, 96, 3096])
-    expect(anexo.filas[19][1]).toBe("NUMERO MESES")
+    expect(anexo.filas[19][1]).toBe("NÚMERO MESES")
     expect(anexo.filas[20].slice(1)).toEqual([
       1,
       "20/01/2027",

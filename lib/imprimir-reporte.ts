@@ -38,6 +38,22 @@ export type OpcionesImprimir = {
   // con sus propios márgenes (ej. la oferta con membrete), así las páginas coinciden
   // con la vista.
   margen?: number
+  // Hoja membretada de fondo en cada página (ej. el anexo de financiamiento). El
+  // contenido se corta en el área segura de la hoja (márgenes en mm) y se pinta encima
+  // de la imagen con fondo transparente, así se ven los degradados del membrete.
+  membrete?: MembretePdf
+}
+
+export type MembretePdf = {
+  imagen: string
+  margenes: { arriba: number; derecha: number; abajo: number; izquierda: number }
+}
+
+// Hoja membretada de la empresa (la misma de la oferta) y su área segura: separa el
+// texto del logo de arriba y del pie con la dirección.
+export const MEMBRETE_GRUPO_ANCON: MembretePdf = {
+  imagen: "/images/membrete-oferta.png",
+  margenes: { arriba: 30, derecha: 16, abajo: 36, izquierda: 16 },
 }
 
 export async function imprimirReporte(opciones: OpcionesImprimir): Promise<void> {
@@ -45,10 +61,26 @@ export async function imprimirReporte(opciones: OpcionesImprimir): Promise<void>
     window.print()
     return
   }
+  await entregarPdf(await generarPdf(opciones), opciones.nombreArchivo)
+}
+
+// Descargar el reporte como PDF (en la computadora también, sin pasar por el cuadro de
+// impresión). En el teléfono abre el menú de compartir, igual que imprimirReporte.
+export async function descargarPdf(opciones: OpcionesImprimir): Promise<void> {
   const blob = await generarPdf(opciones)
-  const nombre = opciones.nombreArchivo.endsWith(".pdf")
-    ? opciones.nombreArchivo
-    : `${opciones.nombreArchivo}.pdf`
+  if (esDispositivoMovil()) {
+    await entregarPdf(blob, opciones.nombreArchivo)
+    return
+  }
+  descargarBlob(blob, conExtensionPdf(opciones.nombreArchivo))
+}
+
+function conExtensionPdf(nombre: string): string {
+  return nombre.endsWith(".pdf") ? nombre : `${nombre}.pdf`
+}
+
+async function entregarPdf(blob: Blob, nombreArchivo: string): Promise<void> {
+  const nombre = conExtensionPdf(nombreArchivo)
   const archivo = new File([blob], nombre, { type: "application/pdf" })
 
   if (navigator.canShare?.({ files: [archivo] })) {
@@ -74,10 +106,21 @@ function descargarBlob(blob: Blob, nombre: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
+async function cargarImagen(url: string): Promise<HTMLImageElement> {
+  const imagen = new Image()
+  await new Promise<void>((resolver, rechazar) => {
+    imagen.onload = () => resolver()
+    imagen.onerror = () => rechazar(new Error("No se pudo cargar la hoja membretada."))
+    imagen.src = url
+  })
+  return imagen
+}
+
 async function generarPdf({
   selector,
   horizontal,
   margen = 8,
+  membrete,
 }: OpcionesImprimir): Promise<Blob> {
   const contenedor = document.querySelector<HTMLElement>(selector)
   if (!contenedor) throw new Error(`No se encontró el reporte (${selector}).`)
@@ -94,8 +137,15 @@ async function generarPdf({
   })
   const anchoPagina = pdf.internal.pageSize.getWidth()
   const altoPagina = pdf.internal.pageSize.getHeight()
-  const anchoUtil = anchoPagina - margen * 2
-  const altoUtil = altoPagina - margen * 2
+  const m = membrete?.margenes ?? {
+    arriba: margen,
+    derecha: margen,
+    abajo: margen,
+    izquierda: margen,
+  }
+  const anchoUtil = anchoPagina - m.izquierda - m.derecha
+  const altoUtil = altoPagina - m.arriba - m.abajo
+  const fondo = membrete ? await cargarImagen(membrete.imagen) : null
 
   const hojas = Array.from(contenedor.querySelectorAll<HTMLElement>(".hoja"))
   const bloques = hojas.length > 0 ? hojas : [contenedor]
@@ -118,7 +168,8 @@ async function generarPdf({
     try {
       lienzo = await html2canvas(bloque, {
         scale: 2,
-        backgroundColor: "#ffffff",
+        // Con membrete el contenido va transparente, encima de la imagen de fondo.
+        backgroundColor: fondo ? null : "#ffffff",
         useCORS: true,
         // Botones, selectores de firmantes, avisos de pantalla, etc. La marca de agua
         // diagonal BORRADOR tampoco va en el PDF del teléfono (tapa la tabla): queda solo
@@ -169,19 +220,26 @@ async function generarPdf({
       trozo.height = alto
       const ctx = trozo.getContext("2d")
       if (!ctx) continue
-      ctx.fillStyle = "#ffffff"
-      ctx.fillRect(0, 0, trozo.width, trozo.height)
+      if (!fondo) {
+        ctx.fillStyle = "#ffffff"
+        ctx.fillRect(0, 0, trozo.width, trozo.height)
+      }
       ctx.drawImage(lienzo, 0, inicio, lienzo.width, alto, 0, 0, lienzo.width, alto)
 
       if (paginas > 0) pdf.addPage()
       paginas++
+      if (fondo) {
+        pdf.addImage(fondo, "PNG", 0, 0, anchoPagina, altoPagina, "membrete", "FAST")
+      }
       pdf.addImage(
-        trozo.toDataURL("image/jpeg", 0.92),
-        "JPEG",
-        margen,
-        margen,
+        fondo ? trozo.toDataURL("image/png") : trozo.toDataURL("image/jpeg", 0.92),
+        fondo ? "PNG" : "JPEG",
+        m.izquierda,
+        m.arriba,
         anchoUtil,
-        alto / pxPorMm
+        alto / pxPorMm,
+        undefined,
+        "FAST"
       )
     }
   }
@@ -205,7 +263,12 @@ function altoDeCorte(lienzo: HTMLCanvasElement, y: number, altoPaginaPx: number)
     let blanca = true
     for (let x = 0; x < width && blanca; x += 2) {
       const i = (fila * width + x) * 4
-      if (data[i]! < 245 || data[i + 1]! < 245 || data[i + 2]! < 245) blanca = false
+      // Un píxel transparente (contenido sobre hoja membretada) cuenta como blanco.
+      if (
+        data[i + 3]! > 10 &&
+        (data[i]! < 245 || data[i + 1]! < 245 || data[i + 2]! < 245)
+      )
+        blanca = false
     }
     if (blanca) return desde + fila + 1 - y
   }

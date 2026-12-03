@@ -6,14 +6,14 @@ import { z } from "zod"
 export const solicitudFinanciamientoSchema = z.object({
   loteId: z.string().min(1, "Selecciona un lote"),
   monto: z.coerce
-    .number({ error: "El monto debe ser un numero" })
+    .number({ error: "El monto debe ser un número" })
     .positive("El monto debe ser mayor a 0")
-    .max(10_000_000, "El monto excede el maximo permitido"),
+    .max(10_000_000, "El monto excede el máximo permitido"),
   plazoMeses: z.coerce
-    .number({ error: "El plazo debe ser un numero" })
-    .int("El plazo debe ser un numero entero de meses")
-    .min(1, "El plazo minimo es 1 mes")
-    .max(360, "El plazo maximo es 360 meses"),
+    .number({ error: "El plazo debe ser un número" })
+    .int("El plazo debe ser un número entero de meses")
+    .min(1, "El plazo mínimo es 1 mes")
+    .max(360, "El plazo máximo es 360 meses"),
 })
 
 export type SolicitudFinanciamientoInput = z.infer<typeof solicitudFinanciamientoSchema>

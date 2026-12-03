@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "@/lib/navigation"
 import {
   CheckCircle2,
+  Download,
   FileSpreadsheet,
+  History,
   Home,
   Layers,
   ListOrdered,
@@ -42,6 +44,8 @@ import {
 } from "@/lib/api/inventario-api"
 import { cn } from "@/lib/utils"
 
+import { ExportarHistorialSheet } from "./exportar-historial-sheet"
+import { HistorialCambiosSheet } from "./historial-cambios-sheet"
 import { ImportarLotesSheet } from "./importar-lotes-sheet"
 import { LoteEstadoSheet } from "./lote-estado-sheet"
 import { LoteFormSheet } from "./lote-form-sheet"
@@ -162,6 +166,13 @@ export function InventarioContent() {
   const [formularioProyectoAbierto, setFormularioProyectoAbierto] = useState(false)
   const [ordenarAbierto, setOrdenarAbierto] = useState(false)
   const [importarAbierto, setImportarAbierto] = useState(false)
+  const [historial, setHistorial] = useState<{
+    tipo: "lote" | "proyecto"
+    id: number
+    titulo: string
+    proyecto?: string | null
+  } | null>(null)
+  const [exportarHistorialAbierto, setExportarHistorialAbierto] = useState(false)
 
   useEffect(() => {
     cargarInventario()
@@ -326,6 +337,20 @@ export function InventarioContent() {
             onClick={() => setLoteEstado(lote)}
           />
         </Can>
+        <Can permiso="inventario:historial">
+          <RowActionButton
+            icon={<History className="size-3.5" strokeWidth={1.8} />}
+            label="Historial de cambios"
+            onClick={() =>
+              setHistorial({
+                tipo: "lote",
+                id: lote.id,
+                titulo: lote.codigo ?? `#${lote.id}`,
+                proyecto: lote.proyecto?.nombre ?? null,
+              })
+            }
+          />
+        </Can>
       </RowActions>
     )
   }
@@ -346,6 +371,19 @@ export function InventarioContent() {
               setProyectoEnEdicion(proyecto)
               setFormularioProyectoAbierto(true)
             }}
+          />
+        </Can>
+        <Can permiso="inventario:historial">
+          <RowActionButton
+            icon={<History className="size-3.5" strokeWidth={1.8} />}
+            label="Historial de cambios"
+            onClick={() =>
+              setHistorial({
+                tipo: "proyecto",
+                id: proyecto.id,
+                titulo: proyecto.nombre ?? `#${proyecto.id}`,
+              })
+            }
           />
         </Can>
       </RowActions>
@@ -432,6 +470,16 @@ export function InventarioContent() {
             actions={
               vista === "lotes" ? (
                 <div className="flex flex-wrap gap-2">
+                  <Can permiso="inventario:historial">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setExportarHistorialAbierto(true)}
+                    >
+                      <Download className="size-3.5" strokeWidth={1.8} />
+                      Exportar historial
+                    </Button>
+                  </Can>
                   {/* Mismo permiso que exige POST /inventarios/importar en el backend. */}
                   <Can permiso="inventario:gestion">
                     <Button
@@ -458,18 +506,30 @@ export function InventarioContent() {
                   </Can>
                 </div>
               ) : (
-                <Can permiso="proyectos:gestion">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setProyectoEnEdicion(null)
-                      setFormularioProyectoAbierto(true)
-                    }}
-                  >
-                    <Plus className="size-3.5" strokeWidth={2} />
-                    Nuevo proyecto
-                  </Button>
-                </Can>
+                <div className="flex flex-wrap gap-2">
+                  <Can permiso="inventario:historial">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setExportarHistorialAbierto(true)}
+                    >
+                      <Download className="size-3.5" strokeWidth={1.8} />
+                      Exportar historial
+                    </Button>
+                  </Can>
+                  <Can permiso="proyectos:gestion">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setProyectoEnEdicion(null)
+                        setFormularioProyectoAbierto(true)
+                      }}
+                    >
+                      <Plus className="size-3.5" strokeWidth={2} />
+                      Nuevo proyecto
+                    </Button>
+                  </Can>
+                </div>
               )
             }
           />
@@ -835,6 +895,21 @@ export function InventarioContent() {
           cargarInventario()
           cargarProyectos()
         }}
+      />
+
+      <HistorialCambiosSheet
+        objetivo={historial}
+        onOpenChange={(open) => {
+          if (!open) setHistorial(null)
+        }}
+        nombreProyecto={(id) => proyectos?.find((p) => p.id === id)?.nombre}
+      />
+
+      <ExportarHistorialSheet
+        open={exportarHistorialAbierto}
+        onOpenChange={setExportarHistorialAbierto}
+        proyectos={proyectos ?? []}
+        tipoInicial={vista === "lotes" ? "lote" : "proyecto"}
       />
 
       <OrdenarProyectosSheet

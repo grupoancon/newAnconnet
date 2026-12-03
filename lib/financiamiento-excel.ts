@@ -220,7 +220,7 @@ export function construirHojasFinanciamiento({
   const cuotas = (financiamiento.detalle ?? []).filter((fila) => !fila.sobrante)
   const conCronograma = !esContadoLike(tipo) && cuotas.length > 0
 
-  const tituloAlicuota = esPerla ? "ALICUOTA MZ Y SERV. GENERALES" : "ALICUOTA COMUNAL"
+  const tituloAlicuota = esPerla ? "ALÍCUOTA MZ Y SERV. GENERALES" : "ALÍCUOTA COMUNAL"
   const alicEntrada = columnasAlicuota(
     entradas,
     (f) => numero(f.alicuota_comunal),
@@ -256,7 +256,7 @@ export function construirHojasFinanciamiento({
       "ABONO LOTE",
       ...alicEntrada.map((c) => c.titulo),
       "TOTAL A CANCELAR",
-      "OBSERVACION",
+      "OBSERVACIÓN",
     ],
     ...entradas.map((fila, i) => [
       etiquetaFormaPago(fila, tipo),
@@ -282,10 +282,10 @@ export function construirHojasFinanciamiento({
     [""],
     conCronograma
       ? [
-          "NUMERO MESES",
+          "NÚMERO MESES",
           "Fecha de pago",
           "CAPITAL",
-          "INTERES",
+          "INTERÉS",
           "ABONO LOTE",
           ...alicCuota.map((c) => c.titulo),
           "ESCRITURA",

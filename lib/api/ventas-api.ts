@@ -1040,6 +1040,8 @@ export type CrearFinanciamientoInput = {
   financType: string
   discount?: number
   extraDiscount?: number
+  /** Solo procesos de un cambio de lote: sin el descuento fijo de Contado/BIESS. */
+  quitarDescuentoTipo?: boolean
   promocionesIds?: number[]
   entradas: EntradaPagoInput[]
   meses: number

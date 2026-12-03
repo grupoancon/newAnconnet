@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { WelcomeBanner } from "@/components/shared/welcome-banner"
 import { CrearTareaSheet } from "./crear-tarea-sheet"
 import { CrearEventoSheet } from "./crear-evento-sheet"
+import { AnunciosPanel } from "./anuncios-panel"
 import { dashboardApi, type ResumenDashboard } from "@/lib/api/dashboard-api"
 import { tareasApi, type Tarea } from "@/lib/api/tareas-api"
 import { eventosApi, type Evento } from "@/lib/api/eventos-api"
@@ -213,6 +214,8 @@ export default function DashboardHomePage() {
           title="Bienvenido a ANCONnet"
         />
 
+        <AnunciosPanel />
+
         <div className="grid shrink-0 grid-cols-2 gap-3.5 lg:grid-cols-3">
           <KpiCard
             label="Ventas este mes"
@@ -268,7 +271,9 @@ export default function DashboardHomePage() {
           />
         </div>
 
-        <div className="grid shrink-0 grid-cols-1 gap-3.5 lg:min-h-0 lg:flex-1 lg:grid-cols-[1.1fr_1fr]">
+        {/* Sin lg:min-h-0: con anuncios arriba ya no entra todo en la pantalla, y en vez
+            de aplastar "Tareas pendientes" el inicio hace scroll. */}
+        <div className="grid shrink-0 grid-cols-1 gap-3.5 lg:flex-1 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-1.5 lg:min-h-0">
             <MiniCalendar
               className="flex-1"
@@ -319,7 +324,7 @@ export default function DashboardHomePage() {
           </div>
 
           <div className="flex flex-col gap-3.5 lg:min-h-0">
-            <div className="bg-card border-border flex shrink-0 flex-col overflow-hidden rounded-lg border p-4 lg:min-h-0 lg:flex-1 lg:p-4.5">
+            <div className="bg-card border-border flex shrink-0 flex-col overflow-hidden rounded-lg border p-4 lg:min-h-44 lg:flex-1 lg:p-4.5">
               <div className="mb-3 flex shrink-0 items-center justify-between">
                 <div className="text-sm font-bold">Tareas pendientes</div>
                 <StatusBadge variant="pendiente">

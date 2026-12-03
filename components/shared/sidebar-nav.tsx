@@ -13,10 +13,13 @@ import {
   Flame,
   FolderKanban,
   Landmark,
+  MessageCircleWarning,
+  LifeBuoy,
   LogOut,
   Package,
   PieChart,
   Rocket,
+  ScrollText,
   Search,
   Smartphone,
   Settings,
@@ -78,13 +81,19 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Inicio", icon: Rocket, href: "/" },
   { label: "Cotizaciones", icon: Calculator, href: "/gestion/cotizaciones" },
   {
-    label: "Gestion",
+    label: "Gestión",
     icon: FolderKanban,
     children: [
       {
         label: "Refinanciamientos",
         href: "/gestion/refinanciamiento",
         permiso: "refinanciamiento:crear",
+      },
+      // Retiros (y más adelante cesiones y cambios de lote) sobre lotes vendidos.
+      {
+        label: "Trámites del lote",
+        href: "/gestion/tramites",
+        permiso: "tramites:ver",
       },
       {
         label: "Entregas",
@@ -99,7 +108,7 @@ const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: "Tesoreria",
+    label: "Tesorería",
     icon: Landmark,
     children: [
       {
@@ -109,9 +118,31 @@ const NAV_ITEMS: NavItem[] = [
       },
     ],
   },
+  // Cobranza por WhatsApp: cartera en mora (SAP), campañas semanales y configuración.
+  {
+    label: "Cobranza",
+    icon: MessageCircleWarning,
+    children: [
+      { label: "Moras", href: "/cobranza/moras", permiso: "cobranza:ver" },
+      { label: "Campañas", href: "/cobranza/campanas", permiso: "cobranza:ver" },
+      {
+        label: "Configuración",
+        href: "/cobranza/configuracion",
+        permiso: "cobranza:configurar",
+      },
+    ],
+  },
+  // Módulo independiente (no cuelga de Tesorería/Ventas/Gestión).
+  {
+    label: "Escrituras",
+    icon: ScrollText,
+    href: "/escrituras",
+    permiso: "escrituras:ver",
+  },
   { label: "Reportes", icon: PieChart, href: "/reportes" },
 
   { label: "RRHH", icon: Contact2, href: "/rrhh" },
+  { label: "Solicitudes", icon: LifeBuoy, href: "/solicitudes" },
   {
     label: "Ventas",
     icon: DollarSign,
@@ -182,11 +213,11 @@ const NAV_ITEMS_SECUNDARIOS: NavItem[] = [
     label: "Promociones",
     icon: Tag,
     href: "/configuracion/promociones",
+    // Lo ve cualquiera que pueda gestionar promociones (el Administrador siempre puede).
     permiso: "promociones:gestionar",
-    rolesExcluidos: ["Administrador"],
   },
-  // Mismo motivo que Promociones (ver comentario arriba): item independiente gateado
-  // por permiso puntual, no anidado bajo "Admin" (rolesPermitidos-only).
+  // Item independiente gateado por permiso puntual, no anidado bajo "Admin"
+  // (rolesPermitidos-only). El Administrador llega a Convenios desde "Configuración".
   {
     label: "Convenios",
     icon: FileText,
@@ -201,7 +232,7 @@ const NAV_ITEMS_SECUNDARIOS: NavItem[] = [
     rolesPermitidos: ["Administrador"],
   },
   {
-    label: "Auditoria",
+    label: "Auditoría",
     icon: ShieldCheck,
     href: "/admin/auditoria",
     rolesPermitidos: ["Administrador"],
@@ -262,11 +293,19 @@ function filtrarPorAcceso(items: NavItem[], usuario: AuthenticatedUser): NavItem
   return resultado
 }
 
+// Sin mayúsculas ni tildes: buscar "gestion" encuentra "Gestión".
+function normalizar(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+}
+
 function coincideConBusqueda(item: NavItem, query: string): boolean {
   if (!query) return true
-  const texto = query.toLowerCase()
-  if (item.label.toLowerCase().includes(texto)) return true
-  return item.children?.some((hijo) => hijo.label.toLowerCase().includes(texto)) ?? false
+  const texto = normalizar(query)
+  if (normalizar(item.label).includes(texto)) return true
+  return item.children?.some((hijo) => normalizar(hijo.label).includes(texto)) ?? false
 }
 
 function iniciales(nombre: string): string {
@@ -548,7 +587,7 @@ export function SidebarNav() {
   return (
     <>
       {/* Fondo oscuro detras del drawer en mobile/tablet — tocarlo lo cierra. En
-          escritorio el sidebar es parte fija del layout, nunca se renderiza. El boton
+          escritorio el sidebar es parte fija del layout, nunca se renderiza. El botón
           que ABRE el drawer vive en el encabezado de cada pagina (AppTopbar /
           ProjectTabsBar), no aca — ver SidebarMobileProvider. */}
       {mobileOpen && (
@@ -591,7 +630,7 @@ export function SidebarNav() {
             variant="ghost"
             size="icon"
             className="lg:hidden"
-            aria-label="Cerrar menu"
+            aria-label="Cerrar menú"
             onClick={cerrarMenu}
           >
             <X className="size-5" />
@@ -642,7 +681,7 @@ export function SidebarNav() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Cerrar sesion"
+              aria-label="Cerrar sesión"
               onClick={() => void cerrarSesion()}
             >
               <LogOut className="size-4" />
@@ -659,7 +698,7 @@ export function SidebarNav() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Cerrar sesion"
+              aria-label="Cerrar sesión"
               onClick={() => void cerrarSesion()}
             >
               <LogOut className="size-4" />
@@ -671,7 +710,7 @@ export function SidebarNav() {
             size="icon"
             className="mt-1 hidden w-full lg:flex"
             onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? "Expandir menu" : "Colapsar menu"}
+            aria-label={collapsed ? "Expandir menú" : "Colapsar menú"}
           >
             {collapsed ? (
               <ChevronRight className="size-4" />

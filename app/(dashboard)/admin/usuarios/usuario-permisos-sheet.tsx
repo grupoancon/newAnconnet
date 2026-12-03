@@ -81,7 +81,8 @@ function OverrideSegmentado({
     <div
       role="radiogroup"
       className={cn(
-        "bg-muted inline-flex shrink-0 rounded-md p-0.5",
+        // En teléfono ocupa todo el ancho (botones repartidos y más fáciles de tocar).
+        "bg-muted flex w-full shrink-0 rounded-md p-0.5 sm:inline-flex sm:w-auto",
         deshabilitado && "pointer-events-none opacity-60"
       )}
     >
@@ -96,7 +97,7 @@ function OverrideSegmentado({
             title={opcion.titulo}
             onClick={() => !seleccionado && onChange(opcion.valor)}
             className={cn(
-              "rounded-[5px] px-2.5 py-1 text-[11px] font-semibold transition-all duration-150 active:scale-95",
+              "flex-1 rounded-[5px] px-2.5 py-1.5 text-[12px] font-semibold transition-all duration-150 active:scale-95 sm:flex-none sm:py-1 sm:text-[11px]",
               seleccionado ? opcion.activo : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -307,7 +308,7 @@ export function UsuarioPermisosSheet({
 
             <div className="p-5">
               <p className="text-muted-foreground mb-4 text-[12px] leading-relaxed">
-                Asigná roles a este usuario. Sus permisos efectivos son la union de los
+                Asigná roles a este usuario. Sus permisos efectivos son la unión de los
                 permisos de todos sus roles. Al guardar, se recompila su acceso real.
               </p>
 
@@ -489,39 +490,49 @@ export function UsuarioPermisosSheet({
                                     const heredaDelRol = permisoIdsPorRol.has(permiso.id)
                                     const acceso = tieneAcceso(permiso.id)
                                     return (
+                                      // Teléfono: nombre completo arriba y los botones debajo,
+                                      // a todo el ancho. Desde sm: todo en una fila.
                                       <div
                                         key={permiso.id}
-                                        className="flex items-center gap-3 py-1.5 pr-3 pl-9"
+                                        className="border-border/60 flex flex-col gap-1.5 border-t py-2.5 pr-3 pl-6 first:border-t-0 sm:flex-row sm:items-center sm:gap-3 sm:border-t-0 sm:py-1.5 sm:pl-9"
                                       >
-                                        <span
-                                          className={cn(
-                                            "size-1.5 shrink-0 rounded-full",
-                                            acceso
-                                              ? "bg-status-disponible-fg"
-                                              : "bg-border"
-                                          )}
-                                          title={acceso ? "Tiene acceso" : "Sin acceso"}
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                          <div className="truncate font-mono text-[12px]">
-                                            {permiso.accion}
-                                          </div>
-                                          {modo === null && (
-                                            <div className="text-muted-foreground text-[10.5px]">
-                                              {heredaDelRol
-                                                ? "Lo da un rol"
-                                                : "Ningún rol lo da"}
+                                        <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
+                                          <span
+                                            className={cn(
+                                              "mt-1.5 size-1.5 shrink-0 rounded-full sm:mt-0",
+                                              acceso
+                                                ? "bg-status-disponible-fg"
+                                                : "bg-border"
+                                            )}
+                                            title={acceso ? "Tiene acceso" : "Sin acceso"}
+                                          />
+                                          <div className="min-w-0 flex-1">
+                                            <div className="font-mono text-[12.5px] font-semibold [overflow-wrap:anywhere] sm:truncate sm:text-[12px] sm:font-normal">
+                                              {permiso.accion}
                                             </div>
-                                          )}
+                                            <div className="text-muted-foreground text-[11px] sm:text-[10.5px]">
+                                              {modo === null
+                                                ? heredaDelRol
+                                                  ? "Lo da un rol"
+                                                  : "Ningún rol lo da"
+                                                : null}
+                                              <span className="sm:hidden">
+                                                {modo === null ? " · " : ""}
+                                                {acceso ? "Tiene acceso" : "Sin acceso"}
+                                              </span>
+                                            </div>
+                                          </div>
                                         </div>
-                                        <OverrideSegmentado
-                                          modo={modo}
-                                          heredaDelRol={heredaDelRol}
-                                          deshabilitado={permisoGuardando === permiso.id}
-                                          onChange={(nuevo) =>
-                                            fijarOverride(permiso.id, nuevo)
-                                          }
-                                        />
+                                        <div className="sm:shrink-0">
+                                          <OverrideSegmentado
+                                            modo={modo}
+                                            heredaDelRol={heredaDelRol}
+                                            deshabilitado={permisoGuardando === permiso.id}
+                                            onChange={(nuevo) =>
+                                              fijarOverride(permiso.id, nuevo)
+                                            }
+                                          />
+                                        </div>
                                       </div>
                                     )
                                   })}

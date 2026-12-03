@@ -1762,7 +1762,9 @@ export function RefinanciamientoContent({ id }: { id: string }) {
       entradasTabla.some((f) => f.formaPago === etiquetaFilaCierre(financType))
     const abonoTabla = filasAbonoInicial.length
       ? String(
-          redondear(filasAbonoInicial.reduce((acc, f) => acc + (Number(f.abonoLote) || 0), 0))
+          redondear(
+            filasAbonoInicial.reduce((acc, f) => acc + (Number(f.abonoLote) || 0), 0)
+          )
         )
       : ""
     const numeroTabla =
@@ -1771,8 +1773,7 @@ export function RefinanciamientoContent({ id }: { id: string }) {
         : ""
     const abonoCampo = Number(abonoInicialGenerar) > 0 ? abonoInicialGenerar : ""
     return (
-      !mismoMonto(abonoTabla, abonoCampo) ||
-      numeroTabla !== numeroEntradasGenerar.trim()
+      !mismoMonto(abonoTabla, abonoCampo) || numeroTabla !== numeroEntradasGenerar.trim()
     )
   }, [entradasTabla, financType, abonoInicialGenerar, numeroEntradasGenerar])
 
@@ -2268,7 +2269,15 @@ export function RefinanciamientoContent({ id }: { id: string }) {
     descartarEdiciones = false
   ): Promise<RefinanciamientoBackend | null> {
     if (!proceso) return null
-    if (entradasTabla.length === 0 && !(filaAbonoCapital && !esContadoLike(financType))) {
+    // Crédito directo (y sin interés) se puede refinanciar sin abono inicial ni
+    // entradas: todo el saldo va al cronograma. Contado/BIESS necesitan su tabla (fila
+    // de cierre) y Mixto su desembolso, que también va en la tabla.
+    const tablaObligatoria = esContadoLike(financType) || financType === "Mixto"
+    if (
+      entradasTabla.length === 0 &&
+      tablaObligatoria &&
+      !(filaAbonoCapital && !esContadoLike(financType))
+    ) {
       // Contado/Crédito BIESS necesitan abono inicial + N.º de cuotas para armar la tabla sola
       // (ver generarFilasEntrada) — si todavía no hay filas es porque falta uno de
       // esos datos (o, en BIESS, el valor de desembolso) en el generador rápido; el
@@ -2298,14 +2307,14 @@ export function RefinanciamientoContent({ id }: { id: string }) {
                   ? "Ingresa el número de cuotas."
                   : faltaDesembolso
                     ? "Ingresa el valor de desembolso."
-                    : "Dale a \"Regenerar tabla\" para armar las cuotas antes de guardar.",
+                    : 'Dale a "Regenerar tabla" para armar las cuotas antes de guardar.',
         })
         return null
       }
       toast({
         variant: "error",
-        title: "Falta la tabla de entrada",
-        description: "Agrega al menos una fila (ej. Abono inicial) antes de generar.",
+        title: "Faltan datos",
+        description: "Ingresa el valor de desembolso.",
       })
       return null
     }

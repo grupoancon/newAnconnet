@@ -52,6 +52,15 @@ export const REPORTES: ReporteDefinicion[] = [
     descripcion: "Resultados de las encuestas que responden los clientes en la app.",
     permiso: "reportes:encuestas-app",
   },
+  {
+    // De abrir el proceso a la venta completa (pago aprobado). Backend:
+    // GET /reportes/tiempos-venta. Permiso: prisma/sql/permiso_reportes_tiempos_venta.sql.
+    id: "tiempos-venta",
+    titulo: "Tiempos de venta",
+    descripcion:
+      "Cuánto tarda una venta, de abrir el proceso al pago aprobado: media, mediana y las más lentas.",
+    permiso: "reportes:tiempos-venta",
+  },
 ]
 
 export const PERMISOS_REPORTES = REPORTES.map((reporte) => reporte.permiso)

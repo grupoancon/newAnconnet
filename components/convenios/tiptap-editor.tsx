@@ -315,7 +315,7 @@ function Toolbar({ editor, variables }: { editor: Editor; variables: VariableDef
             .chain()
             .focus()
             .insertContent(
-              `<table><tbody>${fila("LOTE:")}${fila("SUPERFICIE:")}${fila("OBSERVACION:")}</tbody></table><p></p>`
+              `<table><tbody>${fila("LOTE:")}${fila("SUPERFICIE:")}${fila("OBSERVACIÓN:")}</tbody></table><p></p>`
             )
             .run()
         }}
