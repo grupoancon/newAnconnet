@@ -20,11 +20,7 @@ import {
 import { seccionMedioContacto } from "@/components/shared/select-options"
 import { fechaLocal } from "@/lib/fecha-local"
 import { listarProyectos, type ProyectoInventario } from "@/lib/api/inventario-api"
-import {
-  VentasApiError,
-  obtenerReporteVentas,
-  type MiVenta,
-} from "@/lib/api/ventas-api"
+import { VentasApiError, obtenerReporteVentas, type MiVenta } from "@/lib/api/ventas-api"
 
 function formatearMoneda(valor: number | null | undefined): string {
   if (valor == null || isNaN(valor)) return "—"
@@ -36,8 +32,12 @@ function formatearMoneda(valor: number | null | undefined): string {
   }).format(valor)
 }
 
+// "2026-11-24" → "24/11/2026", como el reporte de la intranet anterior.
 function formatearFecha(fecha: string | null): string {
-  return fechaLocal(fecha) || "—"
+  const iso = fechaLocal(fecha)
+  if (!iso) return "—"
+  const [a, m, d] = iso.split("-")
+  return `${d}/${m}/${a}`
 }
 
 // "location" es "oficina" | "Puerto Quito" (ver LUGARES_VENTA_OPCIONES en
@@ -172,12 +172,15 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
   )
 
   // Agrupa los lotes por proyecto (juntos en vez de intercalados por fecha) para poder
-  // mostrar el total de lotes al final de cada grupo — el orden de los grupos es el de
-  // primera aparición en procesosVista (ya viene ordenado por fecha desde el backend),
-  // y dentro de cada grupo se conserva ese mismo orden.
+  // mostrar el total de lotes al final de cada grupo. Las ventas van por fecha de la más
+  // vieja a la más nueva (las sin fecha al final); los grupos salen en el orden de su
+  // primera venta.
   const gruposPorProyecto = useMemo(() => {
+    const tiempo = (p: MiVenta) =>
+      p.ventaNuevaAt ? new Date(p.ventaNuevaAt).getTime() : Number.POSITIVE_INFINITY
+    const ordenados = [...procesosVista].sort((a, b) => tiempo(a) - tiempo(b))
     const mapa = new Map<string, MiVenta[]>()
-    for (const proceso of procesosVista) {
+    for (const proceso of ordenados) {
       const clave = proceso.proyectoNombre || "Sin proyecto"
       const lista = mapa.get(clave) ?? []
       lista.push(proceso)
@@ -195,18 +198,18 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
       )}
 
       <div className="reporte-scroll flex-1 overflow-y-auto p-6.5 print:overflow-visible! print:p-0!">
-        <div className="mb-4.5 flex items-start justify-between gap-3 print:mb-2!">
+        {/* Título de impresión, como el de la intranet anterior. */}
+        <h1 className="mb-3 hidden text-center text-[26px] font-bold uppercase print:block">
+          Reporte general de ventas
+        </h1>
+
+        <div className="no-print mb-4.5 flex items-start justify-between gap-3">
           <div>
             <div className="text-muted-foreground no-print mb-1.5 text-[11px] font-semibold">
               Ventas · Reporte general
             </div>
             <h1 className="no-print text-[23px] font-extrabold tracking-tight">
               Reporte de ventas
-            </h1>
-            {/* Título de impresión: distinto del título en pantalla (lo pidió el
-                usuario), y chico a propósito — el resto de la hoja es para la tabla. */}
-            <h1 className="hidden text-[26px] font-extrabold tracking-tight print:block">
-              Reporte general de ventas
             </h1>
           </div>
           <BotonImprimir
@@ -219,16 +222,14 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
           />
         </div>
 
-        <div className="mb-4.5 grid grid-cols-2 gap-3.5 print:mb-[5px]! print:gap-1.5!">
+        <div className="no-print mb-4.5 grid grid-cols-2 gap-3.5">
           <KpiCard
             label="Ventas (filtro actual)"
             value={cargando ? "—" : procesosVista.length}
-            className="print:p-1.5!"
           />
           <KpiCard
             label="Ventas completadas + documentos"
             value={cargando ? "—" : totalCompletadasConDocumentos}
-            className="print:p-1.5!"
           />
         </div>
 
@@ -349,88 +350,94 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
             description="Probá cambiando el proyecto, el asesor, las fechas, el año, el mes o la vista."
           />
         ) : (
-          <div className="border-border bg-card overflow-x-auto rounded-lg border print:rounded-none! print:border-0!">
-            <table className="w-full text-sm print:text-[12px]!">
+          <div className="border-border bg-card overflow-x-auto rounded-lg border print:overflow-visible! print:rounded-none! print:border-0! print:bg-white!">
+            {/* Mismo formato que el reporte general de la intranet anterior: un bloque
+                por proyecto con su título, filas alternadas, total del proyecto y, al
+                final, el total general. */}
+            <table className="reporte-ventas w-full text-[12px] print:text-[13px]!">
               <thead>
-                <tr className="border-border text-muted-foreground border-b text-left text-[11px] font-semibold whitespace-nowrap uppercase print:text-[12px]!">
-                  <th className="min-w-64 px-3 py-2.5 print:min-w-0! print:w-[22%]! print:px-1.5! print:py-1!">
-                    Cliente
-                  </th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Fecha</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Lote</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Asesor</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Precio</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Venta</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Tipo de venta</th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                    Cómo nos contactó
-                  </th>
-                  <th className="px-3 py-2.5 print:px-1.5! print:py-1!">Prospectador</th>
+                <tr className="bg-muted text-left font-semibold whitespace-nowrap print:bg-[#f3f4f6]!">
+                  <th className="px-2 py-2">Fecha</th>
+                  <th className="w-[19%] min-w-48 px-2 py-2 print:min-w-0!">Cliente</th>
+                  <th className="w-px px-2 py-2">Asesor</th>
+                  <th className="w-px px-2 py-2">Venta en</th>
+                  <th className="w-px px-2 py-2">Inmueble</th>
+                  <th className="w-px px-2 py-2">Precio</th>
+                  <th className="w-px px-2 py-2">Tipo venta</th>
+                  <th className="w-[19%] px-2 py-2">Dato de venta</th>
                 </tr>
               </thead>
               <tbody>
-                {gruposPorProyecto.map(([proyecto, filas]) => (
-                  <Fragment key={proyecto}>
-                    {filas.map((proceso) => (
-                      <tr
-                        key={proceso.id}
-                        className="border-border border-b last:border-0"
-                      >
-                        <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {proceso.cliName || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap print:px-1.5! print:py-1!">
-                          {formatearFecha(proceso.ventaNuevaAt)}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono whitespace-nowrap print:px-1.5! print:py-1!">
-                          {proceso.cliLote || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {/* En pantalla una sola línea cortada con "…" (nombre completo
-                              al pasar el mouse); al imprimir se muestra completo. */}
-                          <div
-                            className="text-muted-foreground max-w-36 truncate print:max-w-none! print:whitespace-normal! print:text-inherit!"
-                            title={proceso.cliAsesor ?? ""}
-                          >
-                            {proceso.cliAsesor || "—"}
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 font-mono whitespace-nowrap print:px-1.5! print:py-1!">
-                          {formatearMoneda(proceso.precioVenta ?? proceso.lotePrice)}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap print:px-1.5! print:py-1!">
-                          {formatearLugarVenta(proceso.location)}
-                        </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap print:px-1.5! print:py-1!">
-                          {proceso.tipoVenta || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {/* Sección arriba (REFERIDOS, FERIAS…) y la opción debajo. */}
-                          {seccionMedioContacto(proceso.comoNosContacto) && (
-                            <div className="text-muted-foreground text-[10px] font-semibold uppercase print:text-[10px]!">
-                              {seccionMedioContacto(proceso.comoNosContacto)}
-                            </div>
-                          )}
-                          <div>{proceso.comoNosContacto || "—"}</div>
-                        </td>
-                        <td className="px-3 py-2.5 print:px-1.5! print:py-1!">
-                          {nombreProspectador(proceso.prospectador) || "—"}
-                          {proceso.apoyoProyecto ? " / KARINA COVEÑA" : ""}
+                {gruposPorProyecto.map(([proyecto, filas]) => {
+                  const titulo = `Lotes vendidos ${proyecto}`.toLocaleUpperCase("es")
+                  return (
+                    <Fragment key={proyecto}>
+                      <tr className="fila-titulo">
+                        <td
+                          colSpan={8}
+                          className="px-2 pt-3 pb-1.5 text-center text-[12px] font-bold print:text-[13px]!"
+                        >
+                          {titulo}
                         </td>
                       </tr>
-                    ))}
-                    <tr className="bg-muted border-border border-b">
-                      <td
-                        colSpan={9}
-                        className="text-muted-foreground px-3 py-2 text-left text-[11px] font-bold print:px-1.5! print:py-1! print:text-[12px]!"
-                      >
-                        Total {proyecto}: {filas.length}{" "}
-                        {filas.length === 1 ? "lote" : "lotes"}
-                      </td>
-                    </tr>
-                  </Fragment>
-                ))}
+                      {filas.map((proceso, i) => (
+                        <tr
+                          key={proceso.id}
+                          className={
+                            i % 2 === 0 ? "bg-muted/40 print:bg-[#f9fafb]!" : undefined
+                          }
+                        >
+                          <td className="px-2 py-2 whitespace-nowrap">
+                            {formatearFecha(proceso.ventaNuevaAt)}
+                          </td>
+                          <td className="px-2 py-2 uppercase">
+                            {proceso.cliName || "—"}
+                          </td>
+                          <td className="px-2 py-2">
+                            {/* Cada asesor en su propia línea, sin partir el nombre. */}
+                            {separarAsesores(proceso.cliAsesor).map((nombre, n) => (
+                              <div key={n} className="whitespace-nowrap">
+                                {nombre}
+                              </div>
+                            ))}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap">
+                            {formatearLugarVenta(proceso.location)}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap">
+                            {proceso.cliLote || "—"}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap tabular-nums">
+                            {formatearMoneda(proceso.precioVenta ?? proceso.lotePrice)}
+                          </td>
+                          <td className="px-2 py-2 whitespace-nowrap">
+                            {proceso.tipoVenta || "—"}
+                          </td>
+                          <td className="px-2 py-2">{datoDeVenta(proceso)}</td>
+                        </tr>
+                      ))}
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="px-2 pt-1.5 pb-3 text-[13px] font-bold print:text-[14px]!"
+                        >
+                          Total {titulo}: {filas.length}
+                        </td>
+                      </tr>
+                    </Fragment>
+                  )
+                })}
               </tbody>
+              <tfoot>
+                <tr className="bg-muted print:bg-[#f3f4f6]!">
+                  <td
+                    colSpan={8}
+                    className="px-2 py-2.5 text-[16px] font-bold print:text-[17px]!"
+                  >
+                    TOTAL LOTES VENDIDOS GENERALES: {procesosVista.length}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -450,12 +457,60 @@ export function ReporteVentasContent({ embebido = false }: { embebido?: boolean 
           }
           @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 8mm;
+          }
+          .reporte-ventas {
+            color: #1f2937 !important;
+          }
+          .reporte-ventas tfoot {
+            display: table-row-group;
+          }
+          .reporte-ventas tr {
+            break-inside: avoid;
+          }
+          .reporte-ventas .fila-titulo {
+            break-after: avoid;
           }
         }
       `}</style>
     </div>
   )
+}
+
+// "ANA PEREZ,LUIS TORRES" → ["ANA PEREZ", "LUIS TORRES"]; sin asesor, una raya.
+function separarAsesores(texto: string | null | undefined): string[] {
+  const nombres = (texto ?? "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean)
+  return nombres.length ? nombres : ["—"]
+}
+
+// "Dato de venta" del reporte anterior: cómo nos contactó, el prospectador y el apoyo
+// del proyecto en una sola columna. Ej.: "REFERIDO EXTERNO - AARÓN ANDRADE / KARINA COVEÑA".
+function datoDeVenta(proceso: MiVenta): string {
+  let texto = [
+    medioContacto(proceso.comoNosContacto),
+    nombreProspectador(proceso.prospectador),
+  ]
+    .filter(Boolean)
+    .join(" - ")
+  if (proceso.apoyoProyecto) texto += texto ? " / KARINA COVEÑA" : "KARINA COVEÑA"
+  return texto || "—"
+}
+
+// Solo las opciones que solas no se entienden llevan su sección delante: "EXTERNO" →
+// "REFERIDO EXTERNO", "PROYECTO" → "RÓTULO PROYECTO". Las demás (FACEBOOK EMPRESA,
+// TIKTOK, CLAVE MAYO…) quedan tal cual.
+const PREFIJO_SECCION: Record<string, string> = {
+  REFERIDOS: "REFERIDO",
+  ROTULOS: "RÓTULO",
+}
+function medioContacto(opcion: string | null | undefined): string {
+  const valor = opcion?.trim()
+  if (!valor) return ""
+  const prefijo = PREFIJO_SECCION[seccionMedioContacto(valor) ?? ""]
+  return prefijo ? `${prefijo} ${valor}` : valor
 }
 
 // Prospectador en mayúsculas; "Aaron Andrade" se escribe con tilde (AARÓN).
