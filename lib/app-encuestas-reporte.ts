@@ -50,6 +50,10 @@ export function filasReporteEncuestaApp(r: ResultadosEncuesta): string[][] {
       for (const d of q.distribucion ?? []) {
         filas.push([String(d.valor), String(d.cantidad), pct(d.cantidad, q.respuestas)])
       }
+      if ((q.motivos ?? []).length > 0) {
+        filas.push([`Motivos de calificaciones bajas (${q.motivos!.length})`])
+        for (const m of q.motivos!) filas.push([String(m.valor), m.texto])
+      }
     } else if (q.type === "yesno") {
       filas.push(["Sí", String(q.si ?? 0), pct(q.si ?? 0, q.respuestas)])
       filas.push(["No", String(q.no ?? 0), pct(q.no ?? 0, q.respuestas)])

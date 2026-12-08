@@ -419,6 +419,18 @@ export function marcarVacacionColectivaNoAplica(id: number | string, noAplica: b
   })
 }
 
+// RRHH deja una observación a un colaborador de las vacaciones de diciembre (sale en su
+// reporte PDF) — requiere rrhh:gestionar. Texto vacío la borra.
+export function guardarObservacionVacacionColectiva(
+  id: number | string,
+  observacion: string
+) {
+  return rrhhFetch<SolicitudVacacionBackend>(`/vacaciones/solicitudes/${id}/observacion`, {
+    method: "POST",
+    body: JSON.stringify({ observacion }),
+  })
+}
+
 // Saldo de días de vacaciones del usuario logeado (el backend lo deja al día antes de
 // responder: 15 + 1 por cada 5 años de antigüedad, menos las vacaciones aprobadas del
 // periodo, más lo no tomado del periodo anterior).

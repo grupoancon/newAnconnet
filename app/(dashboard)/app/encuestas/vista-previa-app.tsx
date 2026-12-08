@@ -5,7 +5,7 @@ import { CheckCircle2, Clock, MessageSquareText, Send } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import type { Pregunta } from "./datos"
+import { ETIQUETAS_ESCALA, MAX_CALIFICACION_CON_MOTIVO, type Pregunta } from "./datos"
 
 // Vista previa de cómo verá la encuesta el cliente en la app móvil. Replica las dos
 // pantallas de AnconApp: el aviso que aparece sobre el inicio
@@ -18,7 +18,18 @@ const ROSA = "#eb4c76"
 
 type Pantalla = "aviso" | "encuesta" | "gracias"
 
-type Estado = { valor?: string; opciones: number[]; otro: boolean; otroTexto: string }
+type Estado = {
+  valor?: string
+  opciones: number[]
+  otro: boolean
+  otroTexto: string
+  motivo?: string
+}
+
+const pideMotivo = (p: Pregunta, e: Estado) =>
+  p.type === "rating" &&
+  Boolean(e.valor) &&
+  Number(e.valor) <= MAX_CALIFICACION_CON_MOTIVO
 
 export function VistaPreviaApp({
   titulo,
@@ -44,7 +55,11 @@ export function VistaPreviaApp({
     }
     return Boolean(e.valor?.trim())
   }
-  const faltanObligatorias = preguntas.some((p, i) => p.required && !respondida(p, i))
+  const faltaMotivo = (p: Pregunta, i: number) =>
+    pideMotivo(p, estadoDe(i)) && !estadoDe(i).motivo?.trim()
+  const faltanObligatorias = preguntas.some(
+    (p, i) => (p.required && !respondida(p, i)) || faltaMotivo(p, i)
+  )
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -173,26 +188,48 @@ function PreguntaApp({
       </p>
 
       {p.type === "rating" ? (
-        <div className="flex justify-between gap-1.5">
-          {[1, 2, 3, 4, 5].map((n) => {
-            const elegido = estado.valor === String(n)
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => onCambio({ valor: String(n) })}
-                className="aspect-square flex-1 rounded-[10px] border-[1.5px] text-[13px] font-extrabold"
-                style={
-                  elegido
-                    ? { background: ROSA, borderColor: ROSA, color: "#fff" }
-                    : { background: "#f8f9fb", borderColor: "#e2e8f0" }
-                }
-              >
-                {n}
-              </button>
-            )
-          })}
-        </div>
+        <>
+          <div className="flex justify-between gap-1.5">
+            {[1, 2, 3, 4, 5].map((n) => {
+              const elegido = estado.valor === String(n)
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => onCambio({ valor: String(n) })}
+                  className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] border-[1.5px] px-0.5 py-1.5 text-[13px] font-extrabold"
+                  style={
+                    elegido
+                      ? { background: ROSA, borderColor: ROSA, color: "#fff" }
+                      : { background: "#f8f9fb", borderColor: "#e2e8f0" }
+                  }
+                >
+                  <span className="leading-none">{n}</span>
+                  <span
+                    className="text-center text-[8.5px] leading-tight font-semibold"
+                    style={{ color: elegido ? "#fff" : "#64748b" }}
+                  >
+                    {ETIQUETAS_ESCALA[n]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {pideMotivo(p, estado) ? (
+            <div className="mt-3">
+              <p className="mb-1.5 text-[12px] font-bold">
+                ¿Por qué elegiste esta calificación?
+                <span style={{ color: ROSA }}> *</span>
+              </p>
+              <textarea
+                value={estado.motivo ?? ""}
+                onChange={(e) => onCambio({ motivo: e.target.value })}
+                placeholder="Cuéntanos el motivo"
+                className="min-h-[70px] w-full resize-none rounded-[10px] border-[1.5px] border-[#e2e8f0] bg-[#f8f9fb] p-2.5 text-[12px] outline-none"
+              />
+            </div>
+          ) : null}
+        </>
       ) : null}
 
       {esSeleccion ? (

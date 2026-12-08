@@ -4,7 +4,8 @@
 
 import type { StatusVariant } from "@/components/shared/status-badge"
 
-export type TipoPregunta = "rating" | "single_choice" | "multiple_choice" | "text" | "yesno"
+export type TipoPregunta =
+  "rating" | "single_choice" | "multiple_choice" | "text" | "yesno"
 export type EstadoEncuesta = "draft" | "published" | "archived"
 export type EstadoAsignacion = "pending" | "answered" | "cancelled"
 
@@ -58,6 +59,7 @@ export type ResultadoPregunta = Pregunta & {
   respuestas: number
   promedio?: number | null
   distribucion?: { valor: number; cantidad: number }[]
+  motivos?: { valor: number; texto: string }[]
   si?: number
   no?: number
   conteoOpciones?: { id: number; label: string; cantidad: number }[]
@@ -189,3 +191,15 @@ export function formatearFecha(valor: string | null | undefined): string {
 export function porcentaje(valor: number): string {
   return `${Math.round(valor * 100)}%`
 }
+
+/** Etiqueta bajo cada número de la escala 1-5 (igual que en la app). */
+export const ETIQUETAS_ESCALA: Record<number, string> = {
+  5: "Excelente",
+  4: "Muy bueno",
+  3: "Bueno",
+  2: "Regular",
+  1: "Malo",
+}
+
+/** Con 1 o 2 la app pide el motivo de la calificación (obligatorio). */
+export const MAX_CALIFICACION_CON_MOTIVO = 2

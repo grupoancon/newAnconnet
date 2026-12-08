@@ -10,6 +10,7 @@ import {
   Eye,
   Hourglass,
   Palmtree,
+  Pencil,
   Plus,
   XCircle,
 } from "lucide-react"
@@ -45,6 +46,7 @@ import {
   asignarVacacionesColectivas,
   crearPeriodoVacacional,
   crearSolicitudVacacion,
+  guardarObservacionVacacionColectiva,
   desactivarPeriodoVacacional,
   listarMisSolicitudesVacaciones,
   obtenerMiSaldoVacaciones,
@@ -210,6 +212,10 @@ export function VacacionesTab() {
   const [soloSinDescargar, setSoloSinDescargar] = useState(false)
   const [seguimientoAbierto, setSeguimientoAbierto] = useState(false)
   const [cambiandoAplicaId, setCambiandoAplicaId] = useState<number | null>(null)
+  const [editandoObservacion, setEditandoObservacion] =
+    useState<SolicitudVacacionConCreador | null>(null)
+  const [textoObservacion, setTextoObservacion] = useState("")
+  const [guardandoObservacion, setGuardandoObservacion] = useState(false)
   const [vista, setVista] = useState<VistaMisTodas>("mias")
   const [busqueda, setBusqueda] = useState("")
 
@@ -351,6 +357,48 @@ export function VacacionesTab() {
       })
     } finally {
       setAsignando(false)
+    }
+  }
+
+  function abrirObservacion(solicitud: SolicitudVacacionConCreador) {
+    setEditandoObservacion(solicitud)
+    setTextoObservacion(solicitud.observation ?? "")
+  }
+
+  function cerrarObservacion() {
+    setEditandoObservacion(null)
+    setTextoObservacion("")
+  }
+
+  async function manejarGuardarObservacion() {
+    if (!editandoObservacion) return
+    const id = editandoObservacion.id
+    const texto = textoObservacion.trim()
+    setGuardandoObservacion(true)
+    try {
+      await guardarObservacionVacacionColectiva(id, texto)
+      // Se refleja de una en la tabla, sin recargar todo.
+      setTodasSolicitudes((actuales) =>
+        actuales
+          ? actuales.map((s) => (s.id === id ? { ...s, observation: texto || null } : s))
+          : actuales
+      )
+      // Si la observación es para el propio usuario logeado, "Mis vacaciones" también
+      // tiene que traerla (si no, su PDF sale con los datos viejos).
+      cargarPropias()
+      toast({
+        variant: "success",
+        description: texto ? "Observación guardada." : "Observación eliminada.",
+      })
+      cerrarObservacion()
+    } catch (err) {
+      toast({
+        variant: "error",
+        title: "No se pudo guardar la observación",
+        description: err instanceof RrhhApiError ? err.message : "Intenta de nuevo.",
+      })
+    } finally {
+      setGuardandoObservacion(false)
     }
   }
 
@@ -755,6 +803,7 @@ export function VacacionesTab() {
                       <th className="px-5 py-2.75 text-left">COLABORADOR</th>
                       <th className="px-5 py-2.75 text-left">DEPARTAMENTO</th>
                       <th className="px-5 py-2.75 text-left">FECHAS</th>
+                      <th className="px-5 py-2.75 text-left">OBSERVACIÓN</th>
                       <th className="px-5 py-2.75 text-left">REPORTE</th>
                       <th className="px-5 py-2.75 text-left">PDF</th>
                       <th className="px-5 py-2.75 text-left">APLICA</th>
@@ -789,6 +838,30 @@ export function VacacionesTab() {
                         >
                           {formatearFecha(solicitud.dateS)} –{" "}
                           {formatearFecha(solicitud.dateE)}
+                        </td>
+                        <td data-label="Observación" className="px-5 py-3">
+                          <button
+                            type="button"
+                            title={
+                              solicitud.observation
+                                ? "Editar observación"
+                                : "Agregar observación"
+                            }
+                            className="group flex max-w-60 items-start gap-1.5 text-left text-xs"
+                            onClick={() => abrirObservacion(solicitud)}
+                          >
+                            {solicitud.observation ? (
+                              <span className="line-clamp-2 whitespace-normal">
+                                {solicitud.observation}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">Agregar</span>
+                            )}
+                            <Pencil
+                              className="text-primary mt-0.5 size-3.5 shrink-0 opacity-70 group-hover:opacity-100"
+                              strokeWidth={1.8}
+                            />
+                          </button>
                         </td>
                         <td data-label="Reporte" className="px-5 py-3">
                           {solicitud.state === "no_aplica" ? (
@@ -1173,6 +1246,48 @@ export function VacacionesTab() {
               onClick={manejarAprobar}
             >
               {procesandoAprobacion ? "Aprobando…" : "Aprobar"}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet
+        open={!!editandoObservacion}
+        onOpenChange={(valor) => {
+          if (!valor) cerrarObservacion()
+        }}
+      >
+        <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
+          <SheetHeader className="border-border border-b p-5">
+            <SheetTitle>Observación de vacaciones de diciembre</SheetTitle>
+            <SheetDescription>
+              {editandoObservacion?.creador_nombre ?? "Colaborador"} — sale en su reporte
+              PDF. Déjala vacía para quitarla.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="p-5">
+            <Textarea
+              placeholder="Observación…"
+              maxLength={1000}
+              value={textoObservacion}
+              onChange={(event) => setTextoObservacion(event.target.value)}
+            />
+          </div>
+          <SheetFooter className="border-border border-t p-5">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={guardandoObservacion}
+              onClick={cerrarObservacion}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={guardandoObservacion}
+              onClick={manejarGuardarObservacion}
+            >
+              {guardandoObservacion ? "Guardando…" : "Guardar"}
             </Button>
           </SheetFooter>
         </SheetContent>

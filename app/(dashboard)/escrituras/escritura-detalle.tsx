@@ -873,16 +873,78 @@ function CampoFecha({
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="text-muted-foreground text-[11px] font-semibold">{etiqueta}</span>
-      <input
-        type="date"
-        value={valor ?? ""}
-        min={min ?? undefined}
-        max={max ?? undefined}
-        disabled={deshabilitado}
-        onChange={(e) => onCambiar(e.target.value || null)}
-        className="border-input bg-card text-foreground focus-visible:border-primary focus-visible:ring-primary/20 h-9 w-full min-w-0 rounded-md border px-2.5 text-[13px] focus-visible:ring-3 focus-visible:outline-none disabled:opacity-70"
+      <InputFecha
+        valor={valor}
+        min={min}
+        max={max}
+        deshabilitado={deshabilitado}
+        onCambiar={onCambiar}
+        className="w-full min-w-0"
       />
     </label>
+  )
+}
+
+// Año con el que una fecha escrita a mano se da por completa. Mientras se escribe, el
+// navegador ya manda la fecha con el año a medias (02/03/0020): no se guarda hasta que
+// el año tenga sus 4 cifras.
+const ANIO_MINIMO = 1900
+
+function fechaCompleta(v: string) {
+  const anio = Number(v.slice(0, 4))
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && anio >= ANIO_MINIMO && anio <= 9999
+}
+
+// Campo de fecha que guarda al instante: solo avisa con fechas completas (o al borrar),
+// así se puede escribir 02032020 sin que se guarde 0020 y se borre lo escrito.
+function InputFecha({
+  valor,
+  min,
+  max,
+  deshabilitado,
+  onCambiar,
+  className,
+  ...resto
+}: {
+  valor: string | null
+  min?: string | null
+  max?: string | null
+  deshabilitado: boolean
+  onCambiar: (valor: string | null) => void
+  className?: string
+  "aria-label"?: string
+}) {
+  const [borrador, setBorrador] = useState(valor ?? "")
+  useEffect(() => setBorrador(valor ?? ""), [valor])
+
+  return (
+    <input
+      {...resto}
+      type="date"
+      value={borrador}
+      min={min ?? undefined}
+      max={max ?? "9999-12-31"}
+      disabled={deshabilitado}
+      onChange={(e) => {
+        const v = e.target.value
+        setBorrador(v)
+        if (!v) {
+          // Vacío al borrar del todo; a medio escribir el navegador también da "",
+          // pero entonces el campo no queda vacío: no se borra la fecha guardada.
+          if (!e.target.validity.badInput && valor) onCambiar(null)
+          return
+        }
+        if (fechaCompleta(v) && v !== valor) onCambiar(v)
+      }}
+      onBlur={() => {
+        // Si se sale con una fecha a medias, vuelve a la guardada.
+        if (borrador && !fechaCompleta(borrador)) setBorrador(valor ?? "")
+      }}
+      className={cn(
+        "border-input bg-card text-foreground focus-visible:border-primary focus-visible:ring-primary/20 h-9 rounded-md border px-2.5 text-[13px] focus-visible:ring-3 focus-visible:outline-none disabled:opacity-70",
+        className
+      )}
+    />
   )
 }
 
@@ -980,14 +1042,12 @@ function ArchivoMuerto({
         </div>
       </div>
       {puedeEditar ? (
-        <input
-          type="date"
-          value={fecha ?? ""}
-          min={ultimaFecha ?? undefined}
-          disabled={guardando}
+        <InputFecha
+          valor={fecha}
+          min={ultimaFecha}
+          deshabilitado={guardando}
           aria-label="Fecha de archivo muerto"
-          onChange={(e) => onCambiar(e.target.value || null)}
-          className="border-input bg-card text-foreground focus-visible:border-primary focus-visible:ring-primary/20 h-9 rounded-md border px-2.5 text-[13px] focus-visible:ring-3 focus-visible:outline-none disabled:opacity-70"
+          onCambiar={onCambiar}
         />
       ) : null}
     </div>
