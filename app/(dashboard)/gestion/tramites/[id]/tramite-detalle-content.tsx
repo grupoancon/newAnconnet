@@ -497,6 +497,7 @@ function ConfirmarEjecucion({
   loteDestino,
   cesionario,
   abonoAplicado,
+  precioActual,
   avisos,
   onCerrar,
   onConfirmar,
@@ -510,16 +511,36 @@ function ConfirmarEjecucion({
   /** Solo en cesión de derechos: nuevo titular. */
   cesionario?: string | null
   abonoAplicado?: string
+  /** Precio actual del lote que se libera (no aplica en la cesión). */
+  precioActual?: number | null
   avisos: string[]
   onCerrar: () => void
-  onConfirmar: (confirmacion: string) => Promise<void>
+  onConfirmar: (confirmacion: string, precio: number | null) => Promise<void>
 }) {
   const [texto, setTexto] = useState("")
+  // Retiro y cambio de lote: el lote se libera y hay que decir con qué precio queda.
+  const liberaLote = !cesionario
+  const [modoPrecio, setModoPrecio] = useState<"" | "mismo" | "nuevo">("")
+  const [precioNuevo, setPrecioNuevo] = useState("")
   const [isSaving, startSaving] = useTransition()
   useEffect(() => {
-    if (abierta) setTexto("")
+    if (abierta) {
+      setTexto("")
+      setModoPrecio("")
+      setPrecioNuevo("")
+    }
   }, [abierta])
   const coincide = texto.trim().toUpperCase() === lote.toUpperCase()
+  const tienePrecioActual = precioActual != null && precioActual > 0
+  const precioElegido =
+    modoPrecio === "mismo"
+      ? (precioActual ?? null)
+      : modoPrecio === "nuevo" &&
+          /^\d+(\.\d{1,2})?$/.test(precioNuevo) &&
+          Number(precioNuevo) > 0
+        ? Number(precioNuevo)
+        : null
+  const precioListo = !liberaLote || precioElegido != null
   return (
     <Sheet open={abierta} onOpenChange={(v) => !v && onCerrar()}>
       <SheetContent className="w-full gap-0 overflow-y-auto p-0 sm:max-w-sm">
@@ -550,6 +571,72 @@ function ConfirmarEjecucion({
               Devolución acordada: <b className="font-mono">{dinero(devolucion)}</b>
             </p>
           )}
+          {liberaLote ? (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 text-xs font-semibold">
+                Precio con el que queda el lote {lote}{" "}
+                <span className="text-destructive">*</span>
+              </legend>
+              <div
+                className={cn("grid gap-2", tienePrecioActual && "grid-cols-2")}
+                role="radiogroup"
+              >
+                {(
+                  [
+                    ...(tienePrecioActual
+                      ? ([["mismo", "El mismo", dinero(String(precioActual))]] as const)
+                      : []),
+                    ["nuevo", "Precio nuevo", "Escribe otro valor"],
+                  ] as const
+                ).map(([valor, titulo, detalle]) => (
+                  <button
+                    key={valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={modoPrecio === valor}
+                    onClick={() => setModoPrecio(valor)}
+                    className={cn(
+                      "flex flex-col rounded-md border px-3 py-2 text-left transition-colors",
+                      modoPrecio === valor
+                        ? "border-primary bg-primary/5 ring-primary/30 ring-1"
+                        : "border-border hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="text-[13px] font-semibold">{titulo}</span>
+                    <span
+                      className={cn(
+                        "text-muted-foreground text-[11px]",
+                        valor === "mismo" && "font-mono"
+                      )}
+                    >
+                      {detalle}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {!tienePrecioActual ? (
+                <p className="text-muted-foreground text-[11px]">
+                  El lote no tiene precio en el inventario: pon uno.
+                </p>
+              ) : null}
+              {modoPrecio === "nuevo" ? (
+                <input
+                  value={precioNuevo}
+                  onChange={(e) =>
+                    setPrecioNuevo(
+                      e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1")
+                    )
+                  }
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoFocus
+                  placeholder="Ej. 25000 o 25000.50"
+                  aria-label="Precio nuevo del lote"
+                  className={cn(claseCampo, "mt-1 h-10 font-mono")}
+                />
+              ) : null}
+            </fieldset>
+          ) : null}
           {avisos.map((a) => (
             <p
               key={a}
@@ -580,8 +667,12 @@ function ConfirmarEjecucion({
           <Button
             size="sm"
             variant="destructive"
-            disabled={!coincide || isSaving}
-            onClick={() => startSaving(async () => onConfirmar(texto.trim()))}
+            disabled={!coincide || !precioListo || isSaving}
+            onClick={() =>
+              startSaving(async () =>
+                onConfirmar(texto.trim(), liberaLote ? precioElegido : null)
+              )
+            }
           >
             {isSaving
               ? "Ejecutando…"
@@ -682,6 +773,8 @@ export function TramiteDetalleContent({ id }: { id: number }) {
   const puedeCrear = useCan("tramites:crear")
   const puedeAprobar = useCan("tramites:aprobar")
   const puedeDevoluciones = useCan("tramites:devoluciones")
+  // Ejecutar (libera el lote / pasa el abono) es un permiso aparte de crear.
+  const tienePermisoEjecutar = useCan("tramites:ejecutar")
   const [detalle, setDetalle] = useState<DetalleTramite | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<Formulario | null>(null)
@@ -1003,7 +1096,9 @@ export function TramiteDetalleContent({ id }: { id: number }) {
                   </Link>
                 </Button>
               ) : null}
-              {t.estado === "aprobado" && puedeCrear && (!esTraspaso || procesoNuevo) ? (
+              {t.estado === "aprobado" &&
+              tienePermisoEjecutar &&
+              (!esTraspaso || procesoNuevo) ? (
                 <Button
                   size="sm"
                   variant="destructive"
@@ -1021,6 +1116,13 @@ export function TramiteDetalleContent({ id }: { id: number }) {
                       ? "Ejecutar cesión"
                       : "Ejecutar retiro"}
                 </Button>
+              ) : null}
+              {t.estado === "aprobado" &&
+              !tienePermisoEjecutar &&
+              (!esTraspaso || procesoNuevo) ? (
+                <span className="text-muted-foreground self-center text-xs">
+                  Aprobado: lo ejecuta quien tiene el permiso de ejecutar trámites.
+                </span>
               ) : null}
               {!esTraspaso ? (
                 <Button size="sm" variant="outline" asChild>
@@ -1891,11 +1993,12 @@ export function TramiteDetalleContent({ id }: { id: number }) {
         loteDestino={esCambio ? t.lote_destino : null}
         cesionario={esCesion ? t.cesionario_nombre : null}
         abonoAplicado={t.abono_aplicado}
+        precioActual={detalle.precioLote ?? null}
         avisos={avisos}
         onCerrar={() => setVentana(null)}
-        onConfirmar={(c) =>
+        onConfirmar={(c, precio) =>
           accion(
-            () => tramitesApi.ejecutar(id, c),
+            () => tramitesApi.ejecutar(id, c, precio),
             esCesion
               ? `Cesión ejecutada: el lote quedó a nombre de ${t.cesionario_nombre ?? "el nuevo titular"}.`
               : esCambio

@@ -163,6 +163,8 @@ export interface DetalleTramite {
   asesor: string | null
   /** Cambio de lote: proceso del lote nuevo y si ya tiene todo aprobado. */
   procesoNuevo: { id: number; ventaCompleta: boolean } | null
+  /** Precio actual del lote (solo en trámites aprobados que liberan el lote). */
+  precioLote?: number | null
   historial: {
     id: string
     fecha: string
@@ -262,7 +264,35 @@ export interface TramiteReporte extends Tramite {
   devuelto: number
 }
 
+/**
+ * Cesión de derechos o cambio de lote aprobado cuyo proceso nuevo (del cesionario o del
+ * lote destino) espera la oferta del asesor.
+ */
+export interface CesionPendiente {
+  tramiteId: number
+  tipo: "cesion_derechos" | "cambio_lote"
+  lote: string
+  /** Lote donde está el proceso nuevo (el destino en un cambio de lote). */
+  loteProceso: string
+  /** Solo en cambio de lote. */
+  loteDestino: string | null
+  /** Titular actual (quien cede). */
+  cedente: string | null
+  cesionario: string | null
+  aprobadoAt: string | null
+  processId: number
+  /** Estado de la oferta del proceso del cesionario (null = todavía no empieza). */
+  ofertaEstado: string | null
+  /** Asesor que ya tomó el proceso (null = nadie todavía). */
+  asignado: { id: string; nombre: string | null } | null
+  esMio: boolean
+}
+
 export const tramitesApi = {
+  /** Para el inicio del asesor: requiere ventas:crear, no permisos de trámites. */
+  cesionesPendientes: () => apiFetch<CesionPendiente[]>("/cesiones-pendientes"),
+  tomarCesion: (id: number) =>
+    apiFetch<{ processId: number }>(`/${id}/tomar-cesion`, { method: "POST" }),
   representantes: () => apiFetch<RepresentanteFirma[]>("/representantes"),
   listar: (filtros: { estado?: string; q?: string } = {}) => {
     const q = new URLSearchParams()
@@ -322,10 +352,11 @@ export const tramitesApi = {
       method: "POST",
       body: JSON.stringify({ decision, observacion: observacion ?? null }),
     }),
-  ejecutar: (id: number, confirmacion: string) =>
+  /** `precio`: con el que queda el lote que se libera (obligatorio salvo en la cesión). */
+  ejecutar: (id: number, confirmacion: string, precio: number | null) =>
     apiFetch<DetalleTramite>(`/${id}/ejecutar`, {
       method: "POST",
-      body: JSON.stringify({ confirmacion }),
+      body: JSON.stringify({ confirmacion, precio }),
     }),
   anular: (id: number, motivo: string) =>
     apiFetch<DetalleTramite>(`/${id}/anular`, {

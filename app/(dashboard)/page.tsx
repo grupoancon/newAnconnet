@@ -19,6 +19,8 @@ import { WelcomeBanner } from "@/components/shared/welcome-banner"
 import { CrearTareaSheet } from "./crear-tarea-sheet"
 import { CrearEventoSheet } from "./crear-evento-sheet"
 import { AnunciosPanel } from "./anuncios-panel"
+import { CesionesPanel } from "./cesiones-panel"
+import { AvisoVacacionesDiciembre } from "./aviso-vacaciones-diciembre"
 import { dashboardApi, type ResumenDashboard } from "@/lib/api/dashboard-api"
 import { tareasApi, type Tarea } from "@/lib/api/tareas-api"
 import { eventosApi, type Evento } from "@/lib/api/eventos-api"
@@ -57,6 +59,8 @@ function fechaCorta(fecha: string | null): string {
 export default function DashboardHomePage() {
   const hoy = new Date()
   const puedeGestionarEventos = useCan("eventos:gestionar")
+  // Asesores (y admin): cesiones de derechos y cambios de lote esperando la oferta.
+  const puedeVender = useCan("ventas:crear")
   const usuario = useSession()
   // Solo quien tiene algun permiso de entregas consulta el modulo (los demas recibirian 403).
   const puedeVerEntregas = useCan("entregas:ver", true)
@@ -214,7 +218,20 @@ export default function DashboardHomePage() {
           title="Bienvenido a ANCONnet"
         />
 
-        <AnunciosPanel />
+        <AvisoVacacionesDiciembre />
+
+        {puedeVender ? (
+          <div className="grid shrink-0 grid-cols-1 gap-3.5 lg:grid-cols-2 lg:gap-4.5">
+            {/* Dos columnas iguales y del mismo alto. `empty:hidden`: si no hay anuncios
+                el panel no se pinta y los trámites ocupan el ancho completo. */}
+            <div className="flex min-w-0 flex-col empty:hidden [&>section]:flex-1">
+              <AnunciosPanel />
+            </div>
+            <CesionesPanel className="min-w-0 [div:empty+&]:lg:col-span-2" />
+          </div>
+        ) : (
+          <AnunciosPanel />
+        )}
 
         <div className="grid shrink-0 grid-cols-2 gap-3.5 lg:grid-cols-3">
           <KpiCard

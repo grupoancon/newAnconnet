@@ -751,10 +751,21 @@ export async function descargarReporteVacaciones(
   // El backend no guarda el tipo al crear la solicitud (todas son por periodo anual).
   texto(pdf, solicitud.type?.trim() || "Vacaciones Anuales", 76, 597, { tamano: 12 })
   texto(pdf, "DETALLE DE SU SOLICITUD:", 76, 622, { tamano: 12, negrita: true })
-  const yFin = parrafo(pdf, [{ texto: valorOGuion(solicitud.details) }], 76, 647, 670, {
+  let yFin = parrafo(pdf, [{ texto: valorOGuion(solicitud.details) }], 76, 647, 670, {
     tamano: 12,
     interlineado: 21,
   })
+
+  // Observación que RRHH le deja a cada colaborador en las vacaciones de diciembre. En
+  // las rechazadas `observation` es el motivo del rechazo: ahí no se imprime.
+  const observacion = solicitud.observation?.trim()
+  if (observacion && tonoVacacion(solicitud.state) !== "rechazado") {
+    texto(pdf, "OBSERVACIÓN DE RRHH:", 76, yFin + 4, { tamano: 12, negrita: true })
+    yFin = parrafo(pdf, [{ texto: observacion }], 76, yFin + 29, 670, {
+      tamano: 12,
+      interlineado: 21,
+    })
+  }
 
   const yEstado = Math.max(768, yFin + 40)
   texto(pdf, "ESTADO DE SU SOLICITUD:", 76, yEstado, { tamano: 12, negrita: true })

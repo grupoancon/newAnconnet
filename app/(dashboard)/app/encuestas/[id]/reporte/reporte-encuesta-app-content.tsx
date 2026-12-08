@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils"
 
 import {
   ESTADO_ENCUESTA_LABELS,
+  ETIQUETAS_ESCALA,
   TIPO_PREGUNTA_LABELS,
   VARIANTE_ESTADO_ENCUESTA,
   formatearFechaHora,
@@ -503,14 +504,34 @@ function TarjetaPregunta({
             {[...(q.distribucion ?? [])].reverse().map((d) => (
               <Barra
                 key={d.valor}
-                etiqueta={String(d.valor)}
+                etiqueta={`${d.valor} ${ETIQUETAS_ESCALA[d.valor] ?? ""}`.trim()}
                 cantidad={d.cantidad}
                 total={q.respuestas}
                 colorClase={COLOR_ESCALA[d.valor] ?? "bg-primary"}
-                etiquetaAncho="w-6"
+                etiquetaAncho="w-24"
               />
             ))}
           </div>
+          {(q.motivos ?? []).length > 0 ? (
+            <div className="mt-4">
+              <p className="text-muted-foreground mb-1.5 text-[11px] font-semibold tracking-wide uppercase">
+                Motivos de calificaciones bajas ({q.motivos!.length})
+              </p>
+              <ul className="max-h-64 space-y-1.5 overflow-y-auto print:max-h-none [.modo-pdf_&]:max-h-none">
+                {q.motivos!.map((m, i) => (
+                  <li
+                    key={i}
+                    className="bg-muted/60 flex gap-2 rounded-md px-3 py-2 text-[12.5px] leading-snug"
+                  >
+                    <span className="shrink-0 font-mono font-semibold">
+                      {m.valor} · {ETIQUETAS_ESCALA[m.valor] ?? ""}
+                    </span>
+                    <span>{m.texto}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       ) : q.type === "yesno" ? (
         <div className="space-y-1.5">
