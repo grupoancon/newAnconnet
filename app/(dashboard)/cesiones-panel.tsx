@@ -42,19 +42,20 @@ function urlProceso(c: CesionPendiente) {
 
 // Panel del inicio (al lado de Anuncios) con los trámites de lote aprobados (cesiones de
 // derechos y cambios de lote) cuyo proceso nuevo espera la oferta. El asesor no ve
-// trámites: desde aquí toma el proceso (queda a su nombre) y va a hacer la oferta. Se oculta solo si la consulta
-// falla.
+// trámites: desde aquí toma el proceso (queda a su nombre) y va a hacer la oferta.
 export function CesionesPanel({ className }: { className?: string }) {
   const toast = useToast()
   const [cesiones, setCesiones] = useState<CesionPendiente[] | null>(null)
+  const [completo, setCompleto] = useState(false)
   const [error, setError] = useState(false)
   const [tomandoId, setTomandoId] = useState<number | null>(null)
 
   const cargar = useCallback(() => {
     tramitesApi
       .cesionesPendientes()
-      .then((lista) => {
-        setCesiones(lista)
+      .then((r) => {
+        setCesiones(r.items)
+        setCompleto(r.completo)
         setError(false)
       })
       .catch(() => setError(true))
@@ -83,7 +84,9 @@ export function CesionesPanel({ className }: { className?: string }) {
     }
   }
 
-  if (error) return null
+  // Solo lo ve quien tiene algún trámite asignado, o quien ve todos (tramites:ver/crear o
+  // Administrador), a quien sí se le muestra vacío. Mientras carga no se pinta.
+  if (error || !cesiones || (cesiones.length === 0 && !completo)) return null
 
   return (
     <section
@@ -95,16 +98,14 @@ export function CesionesPanel({ className }: { className?: string }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Handshake className="text-primary size-4.5" strokeWidth={1.8} />
         <h2 className="text-sm font-bold">Trámites de lote</h2>
-        {cesiones && cesiones.length > 0 ? (
+        {cesiones.length > 0 ? (
           <span className="bg-primary text-primary-foreground rounded-full px-2 py-0.5 text-[10.5px] font-bold">
             {cesiones.length}
           </span>
         ) : null}
       </div>
 
-      {!cesiones ? (
-        <p className="text-muted-foreground text-[12px]">Cargando trámites…</p>
-      ) : cesiones.length === 0 ? (
+      {cesiones.length === 0 ? (
         <p className="text-muted-foreground text-[12.5px]">
           No hay trámites esperando oferta. Cuando se apruebe una cesión de derechos o un
           cambio de lote, aparece aquí para que un asesor haga la oferta.

@@ -290,7 +290,12 @@ export interface CesionPendiente {
 
 export const tramitesApi = {
   /** Para el inicio del asesor: requiere ventas:crear, no permisos de trámites. */
-  cesionesPendientes: () => apiFetch<CesionPendiente[]>("/cesiones-pendientes"),
+  /**
+   * Para el panel del inicio. `completo`: ve todos (tramites:ver/crear o Administrador);
+   * si no, `items` trae solo los trámites de los que es el asesor asignado.
+   */
+  cesionesPendientes: () =>
+    apiFetch<{ completo: boolean; items: CesionPendiente[] }>("/cesiones-pendientes"),
   tomarCesion: (id: number) =>
     apiFetch<{ processId: number }>(`/${id}/tomar-cesion`, { method: "POST" }),
   representantes: () => apiFetch<RepresentanteFirma[]>("/representantes"),
