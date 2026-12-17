@@ -408,7 +408,7 @@ export function EscrituraDetallePanel({
                       esActual={paso.id === primerPendiente(detalle)}
                       bloqueo={bloqueoDe(pasos, i)}
                       limites={limitesFecha(pasos, i)}
-                      sinPlazos={delCliente}
+                      sinPlazos={delCliente || i === pasos.length - 1}
                       abierto={abierto === paso.id}
                       onAlternar={() => setAbierto(abierto === paso.id ? null : paso.id)}
                       puedeEditar={puedeEditar}
@@ -546,7 +546,8 @@ function PasoFila({
   // Motivo por el que no se puede completar/reabrir (avance en orden), o null.
   bloqueo: string | null
   limites: { min: string | null; max: string | null }
-  // La escritura la hace el cliente: sin días estimados.
+  // Sin días estimados: la escritura la hace el cliente, o es el último paso (la
+  // entrega es libre y nunca queda atrasada).
   sinPlazos: boolean
   abierto: boolean
   onAlternar: () => void
@@ -604,7 +605,7 @@ function PasoFila({
   const tramo = tramoPaso(paso)
   const plazo = diasContraEstimado(paso.dias, paso.diasEstimados)
   const esPrimero = numero === 1
-  // El paso 1 arranca el trámite y las que hace el cliente no llevan plazo.
+  // El paso 1 arranca el trámite; el último y las que hace el cliente no llevan plazo.
   const sinEstimado = esPrimero || sinPlazos
 
   // "inert" mientras está cerrado: los campos ocultos no reciben foco ni clics. Se pone
