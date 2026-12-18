@@ -24,6 +24,7 @@ const base: EscrituraListado = {
   atraso: null,
   ultimaFecha: "2026-07-15",
   creadoEn: null,
+  ordenManual: null,
   pasos: [
     {
       id: 10,

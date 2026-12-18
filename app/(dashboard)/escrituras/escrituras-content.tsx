@@ -6,6 +6,7 @@ import {
   Clock,
   FileSignature,
   FileSpreadsheet,
+  GripVertical,
   Plus,
   PackageCheck,
   ScrollText,
@@ -21,11 +22,13 @@ import { KpiCard } from "@/components/shared/kpi-card"
 import { PageHeader } from "@/components/shared/page-header"
 import { PillTabs } from "@/components/shared/pill-tabs"
 import { Spinner } from "@/components/shared/spinner"
+import { useToast } from "@/components/shared/toast-provider"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import {
   EscriturasApiError,
   listarEscrituras,
+  reordenarEscrituras,
   type EscrituraDetalle,
   type EscrituraListado,
   type Tramita,
@@ -35,6 +38,7 @@ import { cn } from "@/lib/utils"
 
 import { EscrituraDetallePanel } from "./escritura-detalle"
 import { EtapaBadge, PuntosPasos, dinero } from "./escrituras-comun"
+import { JuegoOculto } from "./juego-oculto"
 import { NuevaEscrituraSheet } from "./nueva-escritura-sheet"
 
 type Filtro = "todas" | "tramite" | "firmadas" | "entregada" | "atrasadas"
@@ -83,6 +87,29 @@ const FILTROS: { id: Filtro; label: string; cumple: (e: EscrituraListado) => boo
 
 const COLUMNAS = "md:grid-cols-[104px_minmax(0,1.3fr)_minmax(0,1.2fr)_120px_110px_104px]"
 
+const esEntregada = (e: EscrituraListado) => e.etapa === "entregada"
+
+// Orden de la lista: arriba las que siguen en curso, en el orden manual (las que no
+// tienen orden manual, p. ej. recién creadas, van primero, las más nuevas arriba);
+// al final las entregadas, la entregada más reciente primero (ultimaFecha es la
+// fecha de entrega cuando todos los pasos están completos).
+function ordenarLista(lista: EscrituraListado[]): EscrituraListado[] {
+  return [...lista].sort((a, b) => {
+    if (esEntregada(a) !== esEntregada(b)) return esEntregada(a) ? 1 : -1
+    if (esEntregada(a)) {
+      const fa = a.ultimaFecha ?? ""
+      const fb = b.ultimaFecha ?? ""
+      return fa === fb ? b.id - a.id : fb.localeCompare(fa)
+    }
+    const oa = a.ordenManual ?? null
+    const ob = b.ordenManual ?? null
+    if (oa === null && ob === null) return 0
+    if (oa === null) return -1
+    if (ob === null) return 1
+    return oa - ob || b.id - a.id
+  })
+}
+
 function aFila(detalle: EscrituraDetalle): EscrituraListado {
   return {
     id: detalle.id,
@@ -105,6 +132,7 @@ function aFila(detalle: EscrituraDetalle): EscrituraListado {
     atraso: detalle.atraso,
     ultimaFecha: detalle.ultimaFecha,
     creadoEn: detalle.creadoEn,
+    ordenManual: detalle.ordenManual,
     pasos: detalle.pasos,
   }
 }
@@ -112,10 +140,14 @@ function aFila(detalle: EscrituraDetalle): EscrituraListado {
 export function EscriturasContent() {
   const puedeEditar = useCan("escrituras:editar")
   const puedeConfigurar = useCan("escrituras:configurar")
+  const toast = useToast()
   const [items, setItems] = useState<EscrituraListado[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<Filtro>("todas")
   const [busqueda, setBusqueda] = useState("")
+  // Ids de las escrituras en curso a la vista, en el orden provisional del arrastre.
+  const [ordenArrastre, setOrdenArrastre] = useState<number[] | null>(null)
+  const [arrastrando, setArrastrando] = useState<number | null>(null)
   // Pestaña principal: quién hace la escritura (se recuerda en este navegador).
   const [vista, setVistaEstado] = useState<Vista>("empresa")
   useEffect(() => setVistaEstado(vistaGuardada()), [])
@@ -193,16 +225,89 @@ export function EscriturasContent() {
     return c
   }, [buscadas, filtros])
 
-  const visibles = useMemo(() => {
+  // Lista a la vista con el orden guardado (sin el arrastre en curso).
+  const ordenadas = useMemo(() => {
     const cumple = FILTROS.find((f) => f.id === filtro)!.cumple
     const lista = buscadas.filter(cumple)
     // Atrasadas: las que más se pasaron del plazo primero.
     const exceso = (e: EscrituraListado) =>
       e.atraso ? e.atraso.dias - e.atraso.estimados : 0
-    return filtro === "atrasadas"
-      ? [...lista].sort((a, b) => exceso(b) - exceso(a))
-      : lista
+    if (filtro === "atrasadas")
+      return [...lista].sort((a, b) => exceso(b) - exceso(a))
+    return ordenarLista(lista)
   }, [buscadas, filtro])
+
+  // Mientras se arrastra, las en curso se muestran en el orden provisional.
+  const visibles = useMemo(() => {
+    const ordenada = ordenadas
+    if (!ordenArrastre) return ordenada
+    const porId = new Map(ordenada.map((e) => [e.id, e]))
+    return [
+      ...ordenArrastre.map((id) => porId.get(id)!).filter(Boolean),
+      ...ordenada.filter((e) => !ordenArrastre.includes(e.id)),
+    ]
+  }, [ordenadas, ordenArrastre])
+
+  // Orden manual: solo con el filtro sin búsqueda y en pestañas que no reordenan
+  // por su cuenta (Atrasadas va por atraso; Entregadas, por fecha de entrega).
+  const puedeOrdenar =
+    puedeEditar &&
+    !busqueda.trim() &&
+    (filtro === "todas" || filtro === "tramite" || filtro === "firmadas")
+  // Base del arrastre y de la comparación al soltar: el orden guardado, no el provisional.
+  const idsEnCurso = ordenadas.filter((e) => !esEntregada(e)).map((e) => e.id)
+
+  function moverProvisional(origen: number, destino: number) {
+    if (origen === destino) return
+    setOrdenArrastre((actual) => {
+      const lista = [...(actual ?? idsEnCurso)]
+      const desde = lista.indexOf(origen)
+      const hasta = lista.indexOf(destino)
+      if (desde < 0 || hasta < 0) return actual
+      lista.splice(desde, 1)
+      lista.splice(hasta, 0, origen)
+      return lista
+    })
+  }
+
+  // Guarda el orden elegido para las escrituras en curso a la vista. Las que no se
+  // ven (otra pestaña o filtro) conservan su lugar relativo en la lista completa.
+  function guardarOrden(nuevoVisible: number[]) {
+    setOrdenArrastre(null)
+    if (!items || nuevoVisible.every((id, i) => id === idsEnCurso[i])) return
+    const aVista = new Set(nuevoVisible)
+    let k = 0
+    const completo = ordenarLista(items)
+      .filter((e) => !esEntregada(e))
+      .map((e) => (aVista.has(e.id) ? nuevoVisible[k++]! : e.id))
+    const posicion = new Map(completo.map((id, i) => [id, i + 1]))
+    const anterior = items
+    setItems(
+      items.map((e) =>
+        posicion.has(e.id) ? { ...e, ordenManual: posicion.get(e.id)! } : e
+      )
+    )
+    reordenarEscrituras(completo).catch((err) => {
+      setItems(anterior)
+      toast({
+        variant: "error",
+        title: "No se pudo guardar el orden",
+        description:
+          err instanceof EscriturasApiError ? err.message : "Intenta de nuevo.",
+      })
+    })
+  }
+
+  // Teclado: flechas arriba/abajo sobre la manija mueven una posición.
+  function moverUno(id: number, paso: -1 | 1) {
+    const i = idsEnCurso.indexOf(id)
+    const j = i + paso
+    if (i < 0 || j < 0 || j >= idsEnCurso.length) return
+    const lista = [...idsEnCurso]
+    lista.splice(i, 1)
+    lista.splice(j, 0, id)
+    guardarOrden(lista)
+  }
 
   const totales = useMemo(() => {
     const contar = (id: Filtro) =>
@@ -228,6 +333,7 @@ export function EscriturasContent() {
   return (
     <div className="flex h-full flex-col">
       <DashboardTopbar />
+      <JuegoOculto />
 
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 lg:p-6.5">
         <nav
@@ -442,15 +548,37 @@ export function EscriturasContent() {
                 <span className="text-right">GASTOS</span>
               </div>
               <ul>
-                {visibles.map((e) => (
-                  <FilaEscritura
-                    key={e.id}
-                    e={e}
-                    mostrarQuien={vista === "todas"}
-                    activa={e.id === seleccionada}
-                    onAbrir={() => setSeleccionada(e.id)}
-                  />
-                ))}
+                {visibles.map((e) => {
+                  const movible = puedeOrdenar && !esEntregada(e)
+                  return (
+                    <FilaEscritura
+                      key={e.id}
+                      e={e}
+                      mostrarQuien={vista === "todas"}
+                      activa={e.id === seleccionada}
+                      onAbrir={() => setSeleccionada(e.id)}
+                      orden={
+                        movible
+                          ? {
+                              arrastrando: arrastrando === e.id,
+                              onDragStart: () => {
+                                setArrastrando(e.id)
+                                setOrdenArrastre(idsEnCurso)
+                              },
+                              onDragOver: () => {
+                                if (arrastrando !== null) moverProvisional(arrastrando, e.id)
+                              },
+                              onDragEnd: () => {
+                                setArrastrando(null)
+                                if (ordenArrastre) guardarOrden(ordenArrastre)
+                              },
+                              onMoverUno: (paso) => moverUno(e.id, paso),
+                            }
+                          : null
+                      }
+                    />
+                  )
+                })}
               </ul>
             </>
           )}
@@ -505,12 +633,21 @@ function FilaEscritura({
   mostrarQuien,
   activa,
   onAbrir,
+  orden,
 }: {
   e: EscrituraListado
   // En la pestaña "Todas" se marca cuáles hace el cliente.
   mostrarQuien: boolean
   activa: boolean
   onAbrir: () => void
+  // Orden manual (null = la fila no se puede mover: entregada, búsqueda, sin permiso…).
+  orden: {
+    arrastrando: boolean
+    onDragStart: () => void
+    onDragOver: () => void
+    onDragEnd: () => void
+    onMoverUno: (paso: -1 | 1) => void
+  } | null
 }) {
   const actual = e.pasos.find((p) => !p.completado)
 
@@ -543,7 +680,46 @@ function FilaEscritura({
   )
 
   return (
-    <li>
+    <li
+      className={cn("group/fila relative", orden?.arrastrando && "opacity-50")}
+      onDragOver={
+        orden
+          ? (ev) => {
+              ev.preventDefault()
+              ev.dataTransfer.dropEffect = "move"
+              orden.onDragOver()
+            }
+          : undefined
+      }
+      onDrop={orden ? (ev) => ev.preventDefault() : undefined}
+    >
+      {orden ? (
+        // Manija para arrastrar (escritorio). Con el teclado: flechas arriba/abajo.
+        <span
+          role="button"
+          tabIndex={0}
+          draggable
+          aria-label={`Mover la escritura del lote ${e.lote} (flechas arriba y abajo)`}
+          title="Arrastra para cambiar el orden"
+          onDragStart={(ev) => {
+            ev.dataTransfer.effectAllowed = "move"
+            ev.dataTransfer.setData("text/plain", String(e.id))
+            const fila = ev.currentTarget.parentElement
+            if (fila) ev.dataTransfer.setDragImage(fila, 12, 16)
+            orden.onDragStart()
+          }}
+          onDragEnd={orden.onDragEnd}
+          onKeyDown={(ev) => {
+            if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+              ev.preventDefault()
+              orden.onMoverUno(ev.key === "ArrowUp" ? -1 : 1)
+            }
+          }}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-primary/40 absolute top-1/2 left-0.5 z-10 hidden h-8 w-4 -translate-y-1/2 cursor-grab items-center justify-center rounded opacity-0 transition-opacity group-hover/fila:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing md:flex"
+        >
+          <GripVertical className="size-3.5" strokeWidth={1.8} aria-hidden />
+        </span>
+      ) : null}
       <button
         type="button"
         onClick={onAbrir}

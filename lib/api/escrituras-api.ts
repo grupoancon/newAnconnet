@@ -77,6 +77,8 @@ export type EscrituraListado = {
   atraso: AtrasoEscritura | null
   ultimaFecha: string | null
   creadoEn: string | null
+  // Posición elegida a mano en la lista (null = sin orden manual).
+  ordenManual: number | null
   pasos: PasoEscritura[]
 }
 
@@ -307,6 +309,40 @@ async function escriturasFetch<T>(path: string, options: RequestInit = {}): Prom
 // GET /escrituras
 export function listarEscrituras() {
   return escriturasFetch<EscrituraListado[]>("")
+}
+
+// POST /escrituras/orden — orden manual de las escrituras en curso.
+export function reordenarEscrituras(ids: number[]) {
+  return escriturasFetch<{ ok: true }>("/orden", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  })
+}
+
+// Índice de la vista: mejores valores por usuario (top 10). Nombres cortos a propósito.
+export type RankingJuego = {
+  ranking: { nombre: string; puntaje: number; esYo: boolean }[]
+  miRecord: number
+}
+
+type IndiceCrudo = { l: { n: string; v: number; y: boolean }[]; m: number }
+
+const desdeIndice = (r: IndiceCrudo): RankingJuego => ({
+  ranking: r.l.map((f) => ({ nombre: f.n, puntaje: f.v, esYo: f.y })),
+  miRecord: r.m,
+})
+
+// GET /escrituras/vista/indice
+export function obtenerRankingJuego() {
+  return escriturasFetch<IndiceCrudo>("/vista/indice").then(desdeIndice)
+}
+
+// POST /escrituras/vista/indice
+export function guardarPuntajeJuego(puntaje: number) {
+  return escriturasFetch<IndiceCrudo>("/vista/indice", {
+    method: "POST",
+    body: JSON.stringify({ v: puntaje }),
+  }).then(desdeIndice)
 }
 
 // GET /escrituras/:id
