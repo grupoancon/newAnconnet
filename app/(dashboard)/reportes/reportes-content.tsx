@@ -24,6 +24,7 @@ import { ReporteVentasContent } from "../ventas/reporte/reporte-ventas-content"
 import { listarMisReportes } from "@/lib/api/reportes-api"
 
 import { ReporteAdministrativo } from "./reporte-administrativo"
+import { ReporteDashboardComisiones } from "./reporte-dashboard-comisiones"
 import { ReporteDepositos } from "./reporte-depositos"
 import { ReporteDinamico } from "./reporte-dinamico"
 import { ReporteEncuestasApp } from "./reporte-encuestas-app"
@@ -40,6 +41,7 @@ const COMPONENTES: Record<string, React.ComponentType> = {
   depositos: ReporteDepositos,
   "encuestas-app": ReporteEncuestasApp,
   "tiempos-venta": ReporteTiemposVenta,
+  comisiones: ReporteDashboardComisiones,
 }
 
 const ICONOS: Record<string, LucideIcon> = {
@@ -48,6 +50,7 @@ const ICONOS: Record<string, LucideIcon> = {
   depositos: Landmark,
   "encuestas-app": ClipboardList,
   "tiempos-venta": Timer,
+  comisiones: PieChart,
 }
 
 // Los reportes del constructor se identifican como "d:<slug>" para no chocar con los
