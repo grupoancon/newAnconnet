@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Contact2,
+  Coins,
   DollarSign,
   FileCheck,
   FileText,
@@ -159,6 +160,7 @@ const NAV_ITEMS: NavItem[] = [
         href: "/ventas/inventario",
         permiso: "inventario:gestion",
       },
+      { label: "Comisiones", href: "/ventas/comisiones", permiso: "comisiones:ver" },
     ],
   },
   // Las mismas páginas de inventario de arriba, pero sueltas para quien no tiene un rol
@@ -175,6 +177,13 @@ const NAV_ITEMS: NavItem[] = [
     icon: Package,
     href: "/ventas/inventario",
     permiso: "inventario:gestion",
+    rolesExcluidos: ROLES_VENTAS,
+  },
+  {
+    label: "Comisiones",
+    icon: Coins,
+    href: "/ventas/comisiones",
+    permiso: "comisiones:ver",
     rolesExcluidos: ROLES_VENTAS,
   },
   {

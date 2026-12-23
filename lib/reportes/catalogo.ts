@@ -61,6 +61,16 @@ export const REPORTES: ReporteDefinicion[] = [
       "Cuánto tarda una venta, de abrir el proceso al pago aprobado: media, mediana y las más lentas.",
     permiso: "reportes:tiempos-venta",
   },
+  {
+    // Antes ventas/comisiones/dashboard en la intranet vieja. Backend:
+    // GET /comisiones/dashboard (acepta este permiso o comisiones:ver).
+    // Permiso: prisma/sql/permiso_reportes_comisiones.sql.
+    id: "comisiones",
+    titulo: "Dashboard de comisiones",
+    descripcion:
+      "Comisiones liquidadas en los cierres del año y ventas por tipo, dato y lugar de venta.",
+    permiso: "reportes:comisiones",
+  },
 ]
 
 export const PERMISOS_REPORTES = REPORTES.map((reporte) => reporte.permiso)

@@ -189,6 +189,16 @@ async function main() {
     })
   }
 
+  // Módulo "Comisiones" (/ventas/comisiones): ver, editar (ventas, abonos, preliminares) y
+  // cerrar el período. Tablas y permisos en newApi/apps/intranet/comisiones/comisiones.sql.
+  for (const accion of ["ver", "editar", "cerrar"]) {
+    await prisma.permiso.upsert({
+      where: { recurso_accion: { recurso: "comisiones", accion } },
+      update: {},
+      create: { recurso: "comisiones", accion },
+    })
+  }
+
   // Módulo "Encuestas" (/encuestas): ver el listado y registrar la encuesta de
   // satisfacción de los procesos con todo aprobado, y descargar el reporte general.
   for (const accion of ["ver", "crear", "reporte"]) {
