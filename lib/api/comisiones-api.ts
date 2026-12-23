@@ -190,7 +190,13 @@ export type GeneracionComisiones = {
   data: FilaComision[]
   abonosPreliminarUsado: number | null
   // Solo al generar desde cero: mes del que salen los saldos.
-  base?: { mes: string; anio: string; cerrado: boolean; hayPrevios: boolean; lotes: number }
+  base?: {
+    mes: string
+    anio: string
+    cerrado: boolean
+    hayPrevios: boolean
+    lotes: number
+  }
 }
 
 export type DatosCierre = {
@@ -302,7 +308,11 @@ export function listarPreliminares(mes: string, anio: string) {
 }
 
 // GET /comisiones/procesamiento/generar?mes=&anio=&preliminar=
-export function generarComisiones(mes: string, anio: string, preliminar: number | "todos") {
+export function generarComisiones(
+  mes: string,
+  anio: string,
+  preliminar: number | "todos"
+) {
   return comisionesFetch<GeneracionComisiones>(
     `/procesamiento/generar${consulta({ mes, anio, preliminar })}`
   )
@@ -310,10 +320,13 @@ export function generarComisiones(mes: string, anio: string, preliminar: number 
 
 // POST /comisiones/procesamiento/preliminar
 export function guardarPreliminar(datos: DatosCierre) {
-  return comisionesFetch<{ preliminar: number; total: number }>("/procesamiento/preliminar", {
-    method: "POST",
-    body: JSON.stringify(datos),
-  })
+  return comisionesFetch<{ preliminar: number; total: number }>(
+    "/procesamiento/preliminar",
+    {
+      method: "POST",
+      body: JSON.stringify(datos),
+    }
+  )
 }
 
 // POST /comisiones/procesamiento/cierre
@@ -323,6 +336,8 @@ export function cerrarComisiones(datos: DatosCierre) {
     totalCierre: number
     retiradosOmitidos: number
     totalMes: number
+    /** Cuotas de descuentos / adicionales de asesores que quedaron aplicadas. */
+    cuotasAplicadas: number
   }>("/procesamiento/cierre", {
     method: "POST",
     body: JSON.stringify(datos),
@@ -392,7 +407,9 @@ export function listarAsesoresCambios() {
 }
 
 export function listarLotesPagados(asesor: string, lote?: string, cliente?: string) {
-  return comisionesFetch<LotePagadoCambio[]>(`/cambios/pagados${consulta({ asesor, lote, cliente })}`)
+  return comisionesFetch<LotePagadoCambio[]>(
+    `/cambios/pagados${consulta({ asesor, lote, cliente })}`
+  )
 }
 
 export function listarLotesNuevos(asesor: string, q?: string) {
@@ -441,7 +458,13 @@ export type SaldoAsesorLinea = {
 
 export type SaldosAsesoresRespuesta = {
   lineas: SaldoAsesorLinea[]
-  resumen: { asesor: string; empresa: string; lotes: number; total_saldo: number; total_a_recibir: number }[]
+  resumen: {
+    asesor: string
+    empresa: string
+    lotes: number
+    total_saldo: number
+    total_a_recibir: number
+  }[]
   asesores: string[]
   periodo: { mes: string; anio: string; etiqueta: string }
   periodoCierre: { mes: string; anio: string; etiqueta: string } | null
@@ -453,7 +476,9 @@ export type SaldosAsesoresRespuesta = {
 // GET /comisiones/saldos-asesores — saldos del último cierre + lo que cada asesor recibe
 // en el período abierto (preliminar, ventas sin preliminar y cambios de lote).
 export function obtenerSaldosAsesores(mes?: string, anio?: string) {
-  return comisionesFetch<SaldosAsesoresRespuesta>(`/saldos-asesores${consulta({ mes, anio })}`)
+  return comisionesFetch<SaldosAsesoresRespuesta>(
+    `/saldos-asesores${consulta({ mes, anio })}`
+  )
 }
 
 // ── Dashboard de comisiones (reporte de /reportes) ──────────────────────────
@@ -472,7 +497,12 @@ export type GrupoLiquidado = {
   lotes: number
 }
 
-export type ResumenVentasItem = { clave: string; etiqueta: string; cantidad: number; monto: number }
+export type ResumenVentasItem = {
+  clave: string
+  etiqueta: string
+  cantidad: number
+  monto: number
+}
 
 export type ReporteLiquidado = {
   kpis: {
@@ -529,7 +559,12 @@ export function obtenerReportePagado(filtros: FiltrosReportePagado) {
   return comisionesFetch<ReporteLiquidado>(`/reportes/pagado${consulta(filtros)}`)
 }
 
-export type AsesorLoteHistorial = { slot: number; nombre: string; empresa: string; porcentaje: number }
+export type AsesorLoteHistorial = {
+  slot: number
+  nombre: string
+  empresa: string
+  porcentaje: number
+}
 
 // Por qué un cliente dejó su lote.
 export type MotivoSalidaLote = "RETIRADO" | "CAMBIO DE LOTE" | "CESIÓN"
@@ -616,7 +651,69 @@ export function listarLotesRetirados() {
 }
 
 export function sugerirLotesHistorial(texto: string) {
-  return comisionesFetch<string[]>(`/reportes/historial-lote${consulta({ lote: texto, sugerir: "1" })}`)
+  return comisionesFetch<string[]>(
+    `/reportes/historial-lote${consulta({ lote: texto, sugerir: "1" })}`
+  )
+}
+
+// ── Ajustes a asesores ───────────────────────────────────────────────────────
+
+export type TipoAjuste = "ADICIONAL" | "DESCUENTO"
+
+export type AjusteAsesor = {
+  id: number
+  asesor: string
+  empresa: string | null
+  tipo: TipoAjuste
+  montoTotal: number
+  numCuotas: number
+  motivo: string | null
+  estado: "ACTIVO" | "COMPLETADO" | "CANCELADO"
+  creadoPor: string | null
+  fechaCreacion: string
+  cuotas: {
+    numero: number
+    monto: number
+    mes: string
+    anio: string
+    estado: "PENDIENTE" | "APLICADO" | "OMITIDO"
+    fechaAplicacion: string | null
+  }[]
+}
+
+export type AjustesRespuesta = {
+  ajustes: AjusteAsesor[]
+  asesores: { nombre: string; empresa: string | null }[]
+  /** Primer período sin cerrar: desde ahí puede empezar un ajuste. */
+  inicio: { mes: string; anio: string }
+}
+
+// GET /comisiones/ajustes
+export function listarAjustes() {
+  return comisionesFetch<AjustesRespuesta>("/ajustes")
+}
+
+// POST /comisiones/ajustes — `montos` solo si las cuotas no son iguales.
+export function crearAjuste(datos: {
+  asesor: string
+  empresa: string
+  tipo: TipoAjuste
+  montoTotal: number
+  numCuotas: number
+  mes: string
+  anio: string
+  motivo: string
+  montos?: number[]
+}) {
+  return comisionesFetch<{ id: number }>("/ajustes", { method: "POST", body: JSON.stringify(datos) })
+}
+
+// PATCH /comisiones/ajustes/:id/cancelar — omite las cuotas que faltan.
+export function cancelarAjuste(id: number) {
+  return comisionesFetch<{ id: number; estado: string; cuotasOmitidas: number }>(
+    `/ajustes/${id}/cancelar`,
+    { method: "PATCH" }
+  )
 }
 
 // ── Abonos directo de SAP ────────────────────────────────────────────────────

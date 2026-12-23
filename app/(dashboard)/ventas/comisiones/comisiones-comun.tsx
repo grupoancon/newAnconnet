@@ -19,6 +19,7 @@ const SECCIONES = [
   { id: "/ventas/comisiones/ventas", label: "Ventas del mes" },
   { id: "/ventas/comisiones/abonos", label: "Cargar abonos" },
   { id: "/ventas/comisiones/procesamiento", label: "Procesamiento" },
+  { id: "/ventas/comisiones/ajustes", label: "Ajustes" },
 ]
 
 // Pestañas entre las pantallas del módulo (se conserva el período elegido en la URL).

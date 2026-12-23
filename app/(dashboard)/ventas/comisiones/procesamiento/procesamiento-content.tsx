@@ -379,7 +379,11 @@ export function ProcesamientoContent() {
       setCerrado(true)
       toast({
         variant: "success",
-        description: `Cierre ejecutado: ${r.totalCierre} registros en el cierre (${r.retiradosOmitidos} retirados omitidos), ${r.totalMes} pasan al mes siguiente.`,
+        description: `Cierre ejecutado: ${r.totalCierre} registros en el cierre (${r.retiradosOmitidos} retirados omitidos), ${r.totalMes} pasan al mes siguiente.${
+          r.cuotasAplicadas
+            ? ` ${r.cuotasAplicadas} cuota(s) de descuentos o adicionales de asesores aplicada(s).`
+            : ""
+        }`,
       })
     } catch (err) {
       toast({
